@@ -97,7 +97,7 @@ class SpritmonitorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input=None):
-        entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
+        entry = self._get_reauth_entry()
         errors = {}
 
         if user_input is not None:
@@ -117,12 +117,10 @@ class SpritmonitorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "cannot_connect"
             else:
                 if vehicle_info:
-                    self.hass.config_entries.async_update_entry(
-                        entry,
-                        data={**entry.data, CONF_BEARER_TOKEN: bearer_token, CONF_APP_TOKEN: app_token},
+                    # Saves the new token, reloads the vehicle and closes the prompt
+                    return self.async_update_reload_and_abort(
+                        entry, data_updates={CONF_BEARER_TOKEN: bearer_token, CONF_APP_TOKEN: app_token}
                     )
-                    await self.hass.config_entries.async_reload(entry.entry_id)
-                    return self.async_abort(reason="reauth_successful")
                 # The new token works but belongs to an account without this vehicle
                 errors["base"] = "invalid_auth"
 
