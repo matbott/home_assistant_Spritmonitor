@@ -9,8 +9,9 @@ from datetime import datetime
 
 from .const import (
     DOMAIN, MANUFACTURER, CONF_VEHICLE_TYPE, CONF_CURRENCY, 
-    CONF_VEHICLE_ID, COST_REFERENCE_DISTANCE, TANK_TYPE_ELECTRICITY, TANK_TYPE_ADBLUE, VEHICLE_TYPE_COMBUSTION, VEHICLE_TYPE_ELECTRIC, VEHICLE_TYPE_PHEV
+    CONF_VEHICLE_ID, COST_REFERENCE_DISTANCE, VEHICLE_TYPE_COMBUSTION, VEHICLE_TYPE_ELECTRIC, VEHICLE_TYPE_PHEV
 )
+from .tanks import resolve_tank_ids
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -119,9 +120,16 @@ def get_tank(data, kind):
             return next((t for t in tanks if int(t.get('id')) == int(main_id)), None)
         except (TypeError, ValueError):
             return None
-    if kind == 'electric':
-        return next((t for t in tanks if t.get('fuelsorttype') == TANK_TYPE_ELECTRICITY), None)
-    return next((t for t in tanks if t.get('fuelsorttype') not in (TANK_TYPE_ELECTRICITY, TANK_TYPE_ADBLUE)), None)
+    if not tanks:
+        return None
+    # Same choice as the coordinator's fuel/charge split, so both use the same tank.
+    tank_id = resolve_tank_ids(data.get('vehicle'), tanks).get(kind)
+    return next((t for t in tanks if _tank_number(t) == tank_id), None) if tank_id is not None else None
+def _tank_number(tank):
+    try:
+        return int(tank.get('id'))
+    except (TypeError, ValueError):
+        return None
 def calculate_cost_per_distance(refuelings, per_distance=1, tank=None):
     """Fuel/charging cost per distance unit (or per 100 with per_distance=100).
 

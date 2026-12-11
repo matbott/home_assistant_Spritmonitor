@@ -129,6 +129,8 @@ template:
 #### 🚗⚡️ Specific Sensors (if type is PHEV)
 When a vehicle is configured as a Plug-in Hybrid, the integration will create **both** of the above groups: the full set of **🔥 Combustion Sensors** and the full set of **⚡️ Electric Sensors**, allowing for a complete overview of the vehicle.
 
+Fuel and charging entries are matched to the right sensors by the tank types in Spritmonitor, so it works however your tanks are numbered (for example with electricity as tank 1). If Spritmonitor's tank list can't be loaded, tank 1 is taken as fuel and tank 2 as electricity.
+
 ---
 
 #### 🧠 Calculated Sensors
