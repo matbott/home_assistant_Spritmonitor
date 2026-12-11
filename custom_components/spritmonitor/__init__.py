@@ -30,8 +30,17 @@ from .const import (
 )
 
 from .services import async_setup_services
+from .tanks import resolve_tank_ids
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _tank_id_of(fueling: dict) -> int | None:
+    """The tank a fueling belongs to (the API may send the id as a number or a string)."""
+    try:
+        return int(fueling.get('tankid'))
+    except (TypeError, ValueError):
+        return None
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Integration setup."""
@@ -123,30 +132,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 response.raise_for_status()
                 all_fuelings = await response.json()
 
-            # --- LÓGICA DE SEPARACIÓN MEJORADA ---
-            gas_refuelings = []
-            electric_charges = []
-
-            if vehicle_type == VEHICLE_TYPE_ELECTRIC:
-                # Si es un EV puro, todos los registros son eléctricos.
-                electric_charges = sorted(all_fuelings, key=lambda x: datetime.strptime(x['date'], '%d.%m.%Y'), reverse=True)
-            else:
-                # Para Combustión y PHEV, filtramos por tankid.
-                gas_refuelings = sorted([f for f in all_fuelings if f.get('tankid') == 1], key=lambda x: datetime.strptime(x['date'], '%d.%m.%Y'), reverse=True)
-                electric_charges = sorted([f for f in all_fuelings if f.get('tankid') == 2], key=lambda x: datetime.strptime(x['date'], '%d.%m.%Y'), reverse=True)
-            # --- FIN DE LA LÓGICA ---
-
-            last_gas_refueling = gas_refuelings[0] if gas_refuelings else None
-            last_electric_charge = electric_charges[0] if electric_charges else None
-            
-            # Para compatibilidad, 'refuelings' es la lista principal del vehículo
-            if vehicle_type == VEHICLE_TYPE_ELECTRIC:
-                refuelings = electric_charges
-            else:
-                refuelings = gas_refuelings
-            last_refueling = refuelings[0] if refuelings else None
-
-            # Lifetime totals per tank. Optional: without them the cost sensors fall back to
+            # The vehicle's tanks with their types and lifetime totals. Optional: without them the
+            # fuelings are split by the usual tank numbering and the cost sensors fall back to
             # the recent fuelings.
             tanks = None
             try:
@@ -158,6 +145,37 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                             tanks = [t for t in result if isinstance(t, dict)]
             except Exception as e:
                 _LOGGER.debug("Could not fetch tanks: %s", e)
+
+            tank_ids = resolve_tank_ids(vehicle_info, tanks)
+            if not tanks:
+                _LOGGER.debug("No tank list available, assuming tank 1 = fuel and tank 2 = electricity")
+
+            def _newest_first(entries):
+                return sorted(entries, key=lambda x: datetime.strptime(x['date'], '%d.%m.%Y'), reverse=True)
+
+            def _for_tank(tank_id):
+                if tank_id is None:
+                    return []
+                return _newest_first([f for f in all_fuelings if _tank_id_of(f) == tank_id])
+
+            if vehicle_type == VEHICLE_TYPE_ELECTRIC:
+                # A pure EV: every entry is a charge.
+                gas_refuelings = []
+                electric_charges = _newest_first(all_fuelings)
+            else:
+                # Combustion and PHEV: split by tank, using the tank types from tanks.json.
+                gas_refuelings = _for_tank(tank_ids["fuel"])
+                electric_charges = _for_tank(tank_ids["electric"])
+
+            last_gas_refueling = gas_refuelings[0] if gas_refuelings else None
+            last_electric_charge = electric_charges[0] if electric_charges else None
+            
+            # Para compatibilidad, 'refuelings' es la lista principal del vehículo
+            if vehicle_type == VEHICLE_TYPE_ELECTRIC:
+                refuelings = electric_charges
+            else:
+                refuelings = gas_refuelings
+            last_refueling = refuelings[0] if refuelings else None
 
             reminders = None
             try:
@@ -177,7 +195,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "refuelings": refuelings, "gas_refuelings": gas_refuelings,
                 "last_gas_refueling": last_gas_refueling, "electric_charges": electric_charges,
                 "last_electric_charge": last_electric_charge, "reminders": reminders,
-                "tanks": tanks,
+                "tanks": tanks, "tank_ids": tank_ids,
             }
         except aiohttp.ClientError as e:
             raise UpdateFailed(f"Connection error with Spritmonitor: {e}")
