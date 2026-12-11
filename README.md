@@ -146,91 +146,107 @@ Fuel and charging entries are matched to the right sensors by the tank types in 
 * **For PHEV vehicles**, these sensors are created **twice**—once for each fuel type—with clear names to distinguish them (e.g., `Cost per Distance (Fuel)` and `Cost per Distance (Electric)`).
 
 ## Sending data back to Spritmonitor
-This integration allows you to send data back to Spritmonitor. This is useful for example with PHEV/BEV vehicles. You can setup automations for when charging is complete to update SpritMonitor automatically. 
-The following is an example automation that will send daily charge data back to Spritmonitor, including trip since last charge, amount of electricity added etc etc, it will also send a notification to HA Companion App to show charging stats and a persistent notification:
+The `spritmonitor.add_fueling` action adds a fueling or charge to Spritmonitor. This is useful for EVs and PHEVs: an automation can log every home charge for you.
 
+### Safe retries with `clientid`
+Pass an optional `clientid`: an id you generate for the entry, exactly 32 hexadecimal digits. If the same entry is sent again with the same `clientid` (a retry, or the automation running twice), Spritmonitor updates the stored entry instead of adding a second one. Home Assistant's `md5` filter gives a suitable id, for example from the vehicle and the time it was plugged in:
+
+```yaml
+clientid: "{{ (vehicle_device_id ~ plugged_in_time) | md5 }}"
 ```
-alias: "EV Charging: Session Summary (IOG Friendly)"
-description: Triggers when Ohme finishes and sends a formatted summary with Total Cost.
+
+An empty `clientid` is treated as none. Any other value that isn't 32 hexadecimal digits is refused, as Spritmonitor would otherwise silently ignore it.
+
+Note: if you delete an entry in Spritmonitor, sending it again with the same `clientid` adds it back. Don't resend a charge after it has been stored.
+
+### Getting the stored entry back
+The action returns the id of the stored entry. Use `response_variable` to read it, for example in a notification: `{{ sent.id }}`.
+
+If Spritmonitor rejects the entry, the action fails with Spritmonitor's reasons (e.g. `quantity: Value is required and can't be empty`), so a broken automation doesn't go unnoticed.
+
+### Example: log each home charge once
+This automation logs a charge when the car is unplugged, once per plug-in. It needs:
+
+- a toggle helper `input_boolean.ev_charge_to_log`: plugging in turns it on, so a sensor blip while unplugged can never log a charge again
+- a number helper `input_number.odometer_at_last_charge`, for the distance driven since the last charge
+- your car's plug sensor, battery level and odometer, and your charger's energy and cost for the session
+
+Replace the entity IDs and the `vehicle_device` with your own. `tank_id` is your electricity tank: `1` for an EV, usually `2` for a PHEV.
+
+```yaml
+alias: "EV: log home charges to Spritmonitor"
+description: Plugging the car in arms the log; unplugging sends the charge once.
 triggers:
-  - entity_id: sensor.ohme_home_go_status
-    to: unavailable
-    for:
-      minutes: 2
-    trigger: state
-conditions:
-  - condition: numeric_state
-    entity_id: sensor.ev_charging_energy_today
-    above: 0.1
+  - trigger: state
+    entity_id: binary_sensor.my_ev_charging_cable
+    to: "on"
+    id: plugged_in
+  - trigger: state
+    entity_id: binary_sensor.my_ev_charging_cable
+    to: "off"
+    id: unplugged
 actions:
-  - variables:
-      actual_trip: "{{ states('sensor.ev_trip_meter') | float(0) }}"
-      total_cost: "{{ states('sensor.ev_charging_cost_today') | float(0) | round(2) }}"
-  - action: notify.all_devices_james
-    data:
-      title: 🚗 Mazda CX-60 Charged
-      message: >
-        💰 Cost: £{{ "%.2f" | format(total_cost) }}   🔋 Added:
-        {{states('sensor.ev_charging_energy_today') }} kWh   🛣️ Trip: {{
-        actual_trip}} mi  📈 Final SoC: {{
-        states('sensor.mazda_cx_60_charge_level') }}% ⏱️ Time Active: {{
-        states('sensor.ev_charging_time_today') }} 🛣️ Odometer: {{
-        states('sensor.mazda_cx_60_odometer') | float(0) | round(0) }} {{
-        state_attr('sensor.mazda_cx_60_odometer', 'unit_of_measurement') }}
-      data:
-        notification_icon: mdi:car-connected
-        color: "#2ecc71"
-        group: car
-  - action: notify.persistent_notification
-    data:
-      title: 🚗 Mazda CX-60 Charged
-      message: >
-        💰 Cost: £{{ "%.2f" | format(total_cost) }}   🔋 Added:
-        {{states('sensor.ev_charging_energy_today') }} kWh   🛣️ Trip: {{
-        actual_trip}} mi  📈 Final SoC: {{
-        states('sensor.mazda_cx_60_charge_level') }}% ⏱️ Time Active: {{
-        states('sensor.ev_charging_time_today') }} 🛣️ Odometer: {{
-        states('sensor.mazda_cx_60_odometer') | float(0) | round(0) }} {{
-        state_attr('sensor.mazda_cx_60_odometer', 'unit_of_measurement') }}
-      data:
-        notification_icon: mdi:car-connected
-        color: "#2ecc71"
-        group: car
-  - action: spritmonitor.add_fueling
-    data:
-      vehicle_device: da208b77aff3c937ebf0bce607dc4174
-      tank_id: "2"
-      date: "{{ now().strftime('%Y-%m-%d') }}"
-      quantity: "{{ states('sensor.ev_charging_energy_today') | float(0) | round(2) }}"
-      type: >-
-        {{ 'full' if states('sensor.mazda_cx_60_charge_level') | int(0) >= 98
-        else 'notfull' }}
-      fuelsort_id: "19"
-      quantity_unit_id: "5"
-      odometer: "{{ states('sensor.mazda_cx_60_odometer') | int(0) }}"
-      trip: "{{ actual_trip }}"
-      price: "{{ total_cost }}"
-      currency_id: "4"
-      pricetype: "0"
-      percentage: "{{ states('sensor.mazda_cx_60_charge_level') | int(0) }}"
-      charge_info_source: source_wallbox
-      streets:
-        - city
-        - land
-        - autobahn
-      attributes_tires: allyeartires
-      attributes_driving_style: normal
-      attributes_ac: true
-      attributes_heating: true
-  - delay: "00:00:05"
-  - action: input_number.set_value
-    target:
-      entity_id: input_number.odometer_at_last_charge
-    data:
-      value: "{{ states('sensor.mazda_cx_60_odometer') | float(0) }}"
-mode: single
-
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: plugged_in
+        sequence:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.ev_charge_to_log
+      - conditions:
+          - condition: trigger
+            id: unplugged
+          - condition: state
+            entity_id: input_boolean.ev_charge_to_log
+            state: "on"
+        sequence:
+          - if:
+              - condition: numeric_state
+                entity_id: sensor.ev_charging_energy_today
+                above: 0.5
+            then:
+              - action: spritmonitor.add_fueling
+                data:
+                  vehicle_device: da208b77aff3c937ebf0bce607dc4174
+                  tank_id: "1"
+                  date: "{{ now().strftime('%Y-%m-%d') }}"
+                  quantity: "{{ states('sensor.ev_charging_energy_today') | float(0) | round(2) }}"
+                  type: "{{ 'full' if states('sensor.my_ev_battery_level') | int(0) >= 98 else 'notfull' }}"
+                  fuelsort_id: "19"
+                  quantity_unit_id: "5"
+                  odometer: "{{ states('sensor.my_ev_odometer') | int(0) }}"
+                  trip: >-
+                    {{ (states('sensor.my_ev_odometer') | float(0)
+                        - states('input_number.odometer_at_last_charge') | float(0)) | round(1) }}
+                  price: "{{ states('sensor.ev_charging_cost_today') | float(0) | round(2) }}"
+                  currency_id: "4"
+                  pricetype: "0"
+                  percentage: "{{ states('sensor.my_ev_battery_level') | int(0) }}"
+                  charge_info_source: source_wallbox
+                  charge_info_ac_dc: ac
+                  # Same plug-in, same id: a retry updates the entry instead of adding another
+                  clientid: >-
+                    {{ ('da208b77aff3c937ebf0bce607dc4174'
+                        ~ states.input_boolean.ev_charge_to_log.last_changed) | md5 }}
+                response_variable: sent
+              - action: persistent_notification.create
+                data:
+                  title: Charge logged to Spritmonitor
+                  message: >-
+                    {{ states('sensor.ev_charging_energy_today') }} kWh stored as entry {{ sent.id }}
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.odometer_at_last_charge
+                data:
+                  value: "{{ states('sensor.my_ev_odometer') | float(0) }}"
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.ev_charge_to_log
+mode: queued
 ```
+
+Only send what you actually know. Fixed values for tyres, A/C, heating or road types end up on every charge all year round, so leave them out or set them from real state.
 
 ## Troubleshooting
 

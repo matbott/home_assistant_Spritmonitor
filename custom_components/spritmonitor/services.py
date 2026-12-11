@@ -5,7 +5,7 @@ import logging
 import aiohttp
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import async_get as async_get_device_registry
@@ -27,20 +27,23 @@ _LOGGER = logging.getLogger(__name__)
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register all Spritmonitor services."""
 
-    async def handle_add_fueling(call: ServiceCall) -> None:
+    async def handle_add_fueling(call: ServiceCall) -> ServiceResponse:
         """Handle the add fueling service call."""
-        await _async_add_fueling(hass, call)
+        result = await _async_add_fueling(hass, call)
+        # The id of the stored entry, for automations that use response_variable
+        return result if call.return_response else None
 
     hass.services.async_register(
         DOMAIN,
         SERVICE_ADD_FUELING,
         handle_add_fueling,
         schema=SERVICE_ADD_FUELING_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     _LOGGER.info("Spritmonitor services registered.")
 
 
-async def _async_add_fueling(hass: HomeAssistant, call: ServiceCall) -> None:
+async def _async_add_fueling(hass: HomeAssistant, call: ServiceCall) -> dict:
     """Add a fueling entry to Spritmonitor."""
     data = dict(call.data)  # Make mutable copy
     _LOGGER.debug("Service call data: %s", data)
@@ -63,7 +66,7 @@ async def _async_add_fueling(hass: HomeAssistant, call: ServiceCall) -> None:
     _combine_charge_info(data, params)
 
     # Submit fueling
-    await _submit_fueling(hass, entry, vehicle_id, data["tank_id"], params)
+    return await _submit_fueling(hass, entry, vehicle_id, data["tank_id"], params)
 
 
 def _validate_position(data: dict) -> None:
@@ -138,6 +141,7 @@ def _prepare_optional_params(data: dict) -> dict:
         "charging_duration": "charging_duration",
         "streets": "streets",
         "position": "position",
+        "clientid": "clientid",
     }
 
     params = {}
@@ -183,7 +187,31 @@ def _combine_charge_info(data: dict, params: dict) -> None:
         _LOGGER.debug("Combined charge_info: %s", params["charge_info"])
 
 
-async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: str, params: dict) -> None:
+def _describe_rejection(resp_json: dict) -> str:
+    """Spritmonitor's reasons for rejecting an entry, e.g. "quantity: Value is required"."""
+    messages = resp_json.get("errormessages")
+    reasons = []
+    if isinstance(messages, dict):
+        for field, detail in messages.items():
+            if isinstance(detail, dict):
+                detail = "; ".join(str(m) for m in detail.values())
+            elif isinstance(detail, list):
+                detail = "; ".join(str(m) for m in detail)
+            reasons.append(f"{field}: {detail}")
+    elif isinstance(messages, list):
+        reasons = [str(m) for m in messages]
+    elif messages:
+        reasons = [str(messages)]
+    if reasons:
+        return ", ".join(reasons)
+    count = resp_json.get("errors")
+    # bool is a subclass of int in Python, so rule it out explicitly
+    if isinstance(count, int) and not isinstance(count, bool):
+        return f"{count} field(s) rejected"
+    return "no reason given"
+
+
+async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: str, params: dict) -> dict:
     url = f"{API_BASE_URL}/vehicle/{vehicle_id}/tank/{tank_id}/fueling.json"
     headers = {
         "Accept": "application/json",
@@ -213,14 +241,21 @@ async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: 
                 error_msg = resp_json.get("errors", resp_json.get("message", resp_text))
                 raise HomeAssistantError(f"API Error ({response.status}): {error_msg}")
             if resp_json.get("errors"):
-                raise HomeAssistantError(f"API Errors: {resp_json['errors']}")
+                raise HomeAssistantError(f"Spritmonitor rejected the fueling: {_describe_rejection(resp_json)}")
 
-            _LOGGER.info("Fueling successfully added for vehicle %s (tank %s)", vehicle_id, tank_id)
+            # Since API v1.2.0 a successful add answers {"id": <id of the stored entry>}. A repeat
+            # with the same clientid returns the id of the entry stored the first time.
+            entry_id = resp_json.get("id")
+            _LOGGER.info(
+                "Fueling stored for vehicle %s (tank %s) as entry %s", vehicle_id, tank_id, entry_id
+            )
 
             # The coordinator only exists while the vehicle is loaded
             if entry.state is ConfigEntryState.LOADED:
                 _LOGGER.debug("Refreshing data coordinator for vehicle %s", vehicle_id)
                 await entry.runtime_data.async_request_refresh()
+
+            return {"id": entry_id}
 
     except aiohttp.ClientError as err:
         raise HomeAssistantError(f"Connection error: {err}") from err

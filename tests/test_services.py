@@ -90,7 +90,7 @@ async def test_rejected_entry_raises(hass, aioclient_mock, device_id):
     aioclient_mock.post(
         FUELING_URL, json={"errors": 1, "errormessages": {"quantity": {"isEmpty": "Value is required"}}}
     )
-    with pytest.raises(HomeAssistantError, match="API Errors"):
+    with pytest.raises(HomeAssistantError, match="rejected the fueling: quantity: Value is required"):
         await hass.services.async_call(DOMAIN, SERVICE_ADD_FUELING, service_data(device_id), blocking=True)
 
 

@@ -487,3 +487,10 @@ add_fueling:
       example: false
       selector:
         boolean: {}
+
+    clientid:
+      name: Client ID
+      description: "Optional id you generate for this entry, so a retry can never store it twice: sending again with the same id updates the stored entry instead of adding another. Exactly 32 hexadecimal digits, e.g. an MD5 of the vehicle and charge start: {{ (vehicle_id ~ start_time) | md5 }}. Leave empty for none."
+      example: "3f2b8c1d9e7a4f6b8c0d2e4f6a8b0c1d"
+      selector:
+        text:
