@@ -25,6 +25,10 @@ API_COSTSDISTRIBUTION_URL_TPL = f"{API_BASE_URL}/vehicle/{{vehicle_id}}/costsdis
 API_COSTSNOTES_URL_TPL = f"{API_BASE_URL}/vehicle/{{vehicle_id}}/costsnotes.json"
 COSTSNOTES_FETCH_LIMIT = 100
 
+# HTTP statuses with which Spritmonitor rejects the Application ID or Bearer Token
+# (e.g. 403 "Invalid application identifier"). They need the user to re-enter them.
+AUTH_ERROR_STATUSES = (401, 403)
+
 # Website page where users create API access tokens (Bearer Token)
 TOKEN_URL = "https://www.spritmonitor.de/de/mein_account/passwort_aendern.html"
 

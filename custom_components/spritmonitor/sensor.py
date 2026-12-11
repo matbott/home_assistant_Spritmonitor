@@ -3,7 +3,7 @@
 import logging
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.const import UnitOfEnergy
 from datetime import datetime
 
@@ -240,7 +240,7 @@ def cost_note_attributes(data):
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
-    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator = config_entry.runtime_data
     vehicle_type = config_entry.data.get(CONF_VEHICLE_TYPE)
     
     all_sensors = []

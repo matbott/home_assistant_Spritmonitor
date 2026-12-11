@@ -4,6 +4,7 @@ from datetime import datetime as dt
 import logging
 import aiohttp
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.exceptions import HomeAssistantError
@@ -17,6 +18,7 @@ from .const import (
     CONF_APP_TOKEN,
     CONF_BEARER_TOKEN,
     API_BASE_URL,
+    AUTH_ERROR_STATUSES,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -200,6 +202,13 @@ async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: 
             except Exception:
                 resp_json = {"raw_response": resp_text}
 
+            if response.status in AUTH_ERROR_STATUSES:
+                # Ask the user for a new token rather than failing silently on every run.
+                entry.async_start_reauth(hass)
+                raise HomeAssistantError(
+                    f"Spritmonitor rejected the Application ID or Bearer Token (HTTP {response.status}). "
+                    "Re-enter them from the notification in Settings."
+                )
             if response.status != 200:
                 error_msg = resp_json.get("errors", resp_json.get("message", resp_text))
                 raise HomeAssistantError(f"API Error ({response.status}): {error_msg}")
@@ -208,10 +217,10 @@ async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: 
 
             _LOGGER.info("Fueling successfully added for vehicle %s (tank %s)", vehicle_id, tank_id)
 
-            coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-            if coordinator:
+            # The coordinator only exists while the vehicle is loaded
+            if entry.state is ConfigEntryState.LOADED:
                 _LOGGER.debug("Refreshing data coordinator for vehicle %s", vehicle_id)
-                await coordinator.async_request_refresh()
+                await entry.runtime_data.async_request_refresh()
 
     except aiohttp.ClientError as err:
         raise HomeAssistantError(f"Connection error: {err}") from err

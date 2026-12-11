@@ -13,6 +13,14 @@
             "vehicle_type": "Typ Pojazdu",
             "currency": "Symbol Waluty (np. $, €, PLN)"
           }
+        },
+        "reauth_confirm": {
+          "title": "Wprowadź ponownie token Spritmonitor",
+          "description": "Spritmonitor odrzucił token dla {name}. Utwórz nowy token Bearer na stronie Spritmonitor w sekcji [tokeny dostępu API]({token_url}) i wpisz go poniżej. Token aplikacji zmień tylko wtedy, gdy Spritmonitor zgłosił nieprawidłowy identyfikator aplikacji.",
+          "data": {
+            "bearer_token": "Token Bearer",
+            "app_token": "Token Aplikacji"
+          }
         }
       },
       "error": {
@@ -20,7 +28,8 @@
         "cannot_connect": "Nie można połączyć się z Spritmonitor. Spróbuj ponownie."
       },
       "abort": {
-        "already_configured": "Ten pojazd jest już skonfigurowany."
+        "already_configured": "Ten pojazd jest już skonfigurowany.",
+        "reauth_successful": "Token został zaktualizowany, a pojazd ponownie połączony."
       }
     },
     "entity": {
