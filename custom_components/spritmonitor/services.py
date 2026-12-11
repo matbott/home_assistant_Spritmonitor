@@ -211,51 +211,64 @@ def _describe_rejection(resp_json: dict) -> str:
     return "no reason given"
 
 
-async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: str, params: dict) -> dict:
-    url = f"{API_BASE_URL}/vehicle/{vehicle_id}/tank/{tank_id}/fueling.json"
-    headers = {
+def api_headers(entry) -> dict:
+    """Headers for a Spritmonitor API call with the vehicle's tokens."""
+    return {
         "Accept": "application/json",
         "Application-Id": entry.data[CONF_APP_TOKEN],
         "Authorization": entry.data[CONF_BEARER_TOKEN],
     }
+
+
+async def async_post_fueling(hass: HomeAssistant, entry, vehicle_id, tank_id, params: dict) -> tuple[int, dict, str]:
+    """Post a fueling to Spritmonitor and return (HTTP status, JSON reply, raw reply).
+
+    Connection errors (aiohttp.ClientError, TimeoutError) are left to the caller.
+    """
+    url = f"{API_BASE_URL}/vehicle/{vehicle_id}/tank/{tank_id}/fueling.json"
     session = async_get_clientsession(hass)
     _LOGGER.info("Submitting fueling to Spritmonitor: %s", params)
+    async with session.post(
+        url, data=params, headers=api_headers(entry), timeout=aiohttp.ClientTimeout(total=30)
+    ) as response:
+        resp_text = await response.text()
+        _LOGGER.debug("Response status: %s, text: %s", response.status, resp_text)
+        try:
+            resp_json = await response.json()
+        except Exception:
+            resp_json = None
+        if not isinstance(resp_json, dict):
+            resp_json = {"raw_response": resp_text}
+        return response.status, resp_json, resp_text
 
+
+async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: str, params: dict) -> dict:
     try:
-        async with session.post(url, data=params, headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
-            resp_text = await response.text()
-            _LOGGER.debug("Response status: %s, text: %s", response.status, resp_text)
-            try:
-                resp_json = await response.json()
-            except Exception:
-                resp_json = {"raw_response": resp_text}
-
-            if response.status in AUTH_ERROR_STATUSES:
-                # Ask the user for a new token rather than failing silently on every run.
-                entry.async_start_reauth(hass)
-                raise HomeAssistantError(
-                    f"Spritmonitor rejected the Application ID or Bearer Token (HTTP {response.status}). "
-                    "Re-enter them from the notification in Settings."
-                )
-            if response.status != 200:
-                error_msg = resp_json.get("errors", resp_json.get("message", resp_text))
-                raise HomeAssistantError(f"API Error ({response.status}): {error_msg}")
-            if resp_json.get("errors"):
-                raise HomeAssistantError(f"Spritmonitor rejected the fueling: {_describe_rejection(resp_json)}")
-
-            # Since API v1.2.0 a successful add answers {"id": <id of the stored entry>}. A repeat
-            # with the same clientid returns the id of the entry stored the first time.
-            entry_id = resp_json.get("id")
-            _LOGGER.info(
-                "Fueling stored for vehicle %s (tank %s) as entry %s", vehicle_id, tank_id, entry_id
-            )
-
-            # The coordinator only exists while the vehicle is loaded
-            if entry.state is ConfigEntryState.LOADED:
-                _LOGGER.debug("Refreshing data coordinator for vehicle %s", vehicle_id)
-                await entry.runtime_data.async_request_refresh()
-
-            return {"id": entry_id}
-
+        status, resp_json, resp_text = await async_post_fueling(hass, entry, vehicle_id, tank_id, params)
     except aiohttp.ClientError as err:
         raise HomeAssistantError(f"Connection error: {err}") from err
+
+    if status in AUTH_ERROR_STATUSES:
+        # Ask the user for a new token rather than failing silently on every run.
+        entry.async_start_reauth(hass)
+        raise HomeAssistantError(
+            f"Spritmonitor rejected the Application ID or Bearer Token (HTTP {status}). "
+            "Re-enter them from the notification in Settings."
+        )
+    if status != 200:
+        error_msg = resp_json.get("errors", resp_json.get("message", resp_text))
+        raise HomeAssistantError(f"API Error ({status}): {error_msg}")
+    if resp_json.get("errors"):
+        raise HomeAssistantError(f"Spritmonitor rejected the fueling: {_describe_rejection(resp_json)}")
+
+    # Since API v1.2.0 a successful add answers {"id": <id of the stored entry>}. A repeat
+    # with the same clientid returns the id of the entry stored the first time.
+    entry_id = resp_json.get("id")
+    _LOGGER.info("Fueling stored for vehicle %s (tank %s) as entry %s", vehicle_id, tank_id, entry_id)
+
+    # The coordinator only exists while the vehicle is loaded
+    if entry.state is ConfigEntryState.LOADED:
+        _LOGGER.debug("Refreshing data coordinator for vehicle %s", vehicle_id)
+        await entry.runtime_data.coordinator.async_request_refresh()
+
+    return {"id": entry_id}

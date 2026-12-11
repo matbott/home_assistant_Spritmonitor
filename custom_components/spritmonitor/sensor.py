@@ -5,6 +5,7 @@ from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, Sen
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.const import UnitOfEnergy
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from datetime import datetime
 
 from .const import (
@@ -12,6 +13,7 @@ from .const import (
     CONF_VEHICLE_ID, COST_REFERENCE_DISTANCE, VEHICLE_TYPE_COMBUSTION, VEHICLE_TYPE_ELECTRIC, VEHICLE_TYPE_PHEV
 )
 from .tanks import resolve_tank_ids
+from .charging_log import STATUSES as CHARGING_LOG_STATUSES, signal_update as charging_log_signal
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -240,7 +242,7 @@ def cost_note_attributes(data):
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
-    coordinator = config_entry.runtime_data
+    coordinator = config_entry.runtime_data.coordinator
     vehicle_type = config_entry.data.get(CONF_VEHICLE_TYPE)
     
     all_sensors = []
@@ -337,6 +339,9 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         ]
         all_sensors.extend(calculated_sensors)
     
+    if config_entry.runtime_data.charging_log:
+        all_sensors.append(ChargingLogSensor(config_entry))
+
     async_add_entities(all_sensors)
 
 class SpritmonitorSensor(CoordinatorEntity, SensorEntity):
@@ -465,3 +470,34 @@ class SpritmonitorSensor(CoordinatorEntity, SensorEntity):
             "last_cost_entry_note": "mdi:note-text-outline",
         }
         return icons.get(base_sensor_id)
+
+
+class ChargingLogSensor(SensorEntity):
+    """Status of the vehicle's charging log, with the open charge and the last finished one."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "charging_log"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = CHARGING_LOG_STATUSES
+    _attr_icon = "mdi:ev-station"
+    _attr_should_poll = False
+
+    def __init__(self, config_entry):
+        self._entry = config_entry
+        self._log = config_entry.runtime_data.charging_log
+        vehicle_id = config_entry.data.get(CONF_VEHICLE_ID)
+        self._attr_unique_id = f"spritmonitor_{vehicle_id}_charging_log"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, str(vehicle_id))})
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, charging_log_signal(self._entry.entry_id), self.async_write_ha_state)
+        )
+
+    @property
+    def native_value(self):
+        return self._log.status
+
+    @property
+    def extra_state_attributes(self):
+        return self._log.attributes

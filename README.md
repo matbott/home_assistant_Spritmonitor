@@ -19,6 +19,7 @@ This integration brings a wealth of data to your dashboard, from average consump
 * 📊 **Over 30 Entities**: Provides a comprehensive set of sensors for a detailed analysis of each fuel type.
 * 💡 **Calculated Sensors**: Transforms raw data into useful insights, like consumption trends, an eco-driving index, and your real cost per distance.
 * 🏆 **Ranking Data**: Compare your vehicle's performance against other similar models on Spritmonitor.
+* ⚡ **Charging log**: Opt-in per vehicle. Logs every charge of an EV or PHEV to Spritmonitor by itself, from your wallbox or meter, with no automation needed.
 
 ## 📥 Installation (HACS)
 
@@ -145,8 +146,48 @@ Fuel and charging entries are matched to the right sensors by the tank types in 
     * Cost per 100 km/mi (same calculation as Cost per Distance, scaled to 100 distance units like on Spritmonitor)
 * **For PHEV vehicles**, these sensors are created **twice**—once for each fuel type—with clear names to distinguish them (e.g., `Cost per Distance (Fuel)` and `Cost per Distance (Electric)`).
 
+## ⚡ Charging log
+Electric and plug-in hybrid vehicles can log every charge to Spritmonitor by themselves, without an automation. The log is **off by default** and is turned on per vehicle.
+
+### Turning it on
+Go to **Settings > Devices & services > Spritmonitor**, choose your vehicle's **Configure** and pick:
+
+| Option | What to pick |
+|---|---|
+| **Charging log** | **Off**, **Log only (don't send)** or **Send to Spritmonitor** |
+| **Wallbox or energy meter** | A total energy (kWh) counter of your wallbox, or a meter that measures **only this car**. Used for charges at home. |
+| **Car's energy of the last charge** | Optional. The car's own figure for its last charge, used when the wallbox didn't measure the charge (e.g. public charging). |
+| **Odometer** | Required. The car's odometer. |
+| **Battery level** | Recommended. Detects charges and records the battery level after charging. |
+| **Plugged in** | Optional. A plug sensor of this car (`binary_sensor`). If set, charging only counts while this car is plugged in. |
+| **Minimum charge** | Charges smaller than this are not sent (default 0.5 kWh). |
+
+You need the odometer and at least one energy source. Start with **Log only**: every charge then shows up on the new **Charging log** sensor with exactly what would have been sent, and nothing is sent. Once you're happy with it, switch to **Send to Spritmonitor**.
+
+### How charges are detected
+- A charge starts when the meter moves, the battery level rises or the car's per-charge figure changes while the car stands still.
+- A charge is sent **when the car drives off** (the odometer moves). A charge that pauses and resumes, an unplug and re-plug, or a top-up a few hours later all become **one entry** as long as the car hasn't moved.
+- **Energy is measured, never estimated.** The wallbox or meter's increase is used; if it didn't move, the car's own per-charge figure. Without either, nothing is sent. Battery level × capacity is never used.
+- The entry is full at 99% or more, otherwise partial with the battery level after charging. The trip is worked out from the previous entry on the electricity tank in Spritmonitor, so charges you add by hand are taken into account.
+- Readings that can't be right are ignored: `unavailable` sensors, a battery level or odometer of 0, an odometer going backwards and impossible jumps of the meter. Energy metered while the car also drove (for example while Home Assistant was offline) can't be placed in a charge, so it isn't counted rather than being filed as one huge charge.
+- For a plug-in hybrid, charges go to the vehicle's electricity tank.
+
+### Sending, retries and restarts
+- The open charge and any unsent charges are stored, so a restart doesn't lose them.
+- Each charge is sent with a `clientid`, so a retry can't create a duplicate. Once Spritmonitor has confirmed a charge, it is never sent again: a charge you delete in Spritmonitor stays deleted.
+- If sending fails, it is retried after 5, 15 and 60 minutes, then every hour. After three failures a repair issue appears under **Settings > System > Repairs**. If Spritmonitor refuses the token, you're asked to re-enter it and the charge is sent afterwards.
+- If Spritmonitor rejects a charge, a repair issue shows its reason; that charge isn't retried.
+
+### The Charging log sensor
+Its state is **Idle**, **Charge open** (a charge has started and will be sent when the car drives off) or **Waiting to retry**. Its attributes show the open charge and the last finished one, with the result (`sent`, `logged_only`, `skipped` or `rejected`), what was sent and Spritmonitor's entry id. Every finished charge also fires a `spritmonitor_charge_logged` event, which you can use for a notification.
+
+### ⚠️ Before you turn it on
+- **Use a meter that measures only this car.** A whole-house meter, or a wallbox shared with another car without a plug sensor, would log energy the car didn't get.
+- **Don't run it alongside your own automation** that sends charges, or every charge is logged twice. Use **Log only** to compare the two first.
+- **Check the car's "energy of the last charge" sensor.** Some car integrations estimate it from battery level × capacity (mg-saic-ha's does) rather than measuring it. Don't pick one of those; use a wallbox or meter for that car instead.
+
 ## Sending data back to Spritmonitor
-The `spritmonitor.add_fueling` action adds a fueling or charge to Spritmonitor. This is useful for EVs and PHEVs: an automation can log every home charge for you.
+The `spritmonitor.add_fueling` action adds a fueling or charge to Spritmonitor. For charging, the built-in [charging log](#-charging-log) does this for you; use the action for anything else, or if you'd rather build your own automation (but not both for the same charges).
 
 ### Safe retries with `clientid`
 Pass an optional `clientid`: an id you generate for the entry, exactly 32 hexadecimal digits. If the same entry is sent again with the same `clientid` (a retry, or the automation running twice), Spritmonitor updates the stored entry instead of adding a second one. Home Assistant's `md5` filter gives a suitable id, for example from the vehicle and the time it was plugged in:

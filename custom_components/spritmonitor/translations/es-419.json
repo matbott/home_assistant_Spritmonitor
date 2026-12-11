@@ -28,6 +28,7 @@
   },
   "entity": {
     "sensor": {
+      "charging_log": { "name": "Registro de cargas", "state": { "idle": "En espera", "charge_open": "Carga abierta", "retrying": "Esperando para reintentar" } },
       "brand_model": { "name": "Marca y Modelo" },
       "license_plate": { "name": "Matrícula" },
       "total_distance": { "name": "Distancia Total Recorrida" },
@@ -93,12 +94,53 @@
     }
   },
   "selector": {
+    "charging_log_mode": { "options": { "off": "Desactivado", "log_only": "Solo registrar (no enviar)", "send": "Enviar a Spritmonitor" } },
     "vehicle_type": {
       "options": {
         "combustion": "Combustión",
         "electric": "Eléctrico",
         "phev": "Híbrido Enchufable (PHEV)"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Registro de cargas",
+        "description": "Registra cada carga en Spritmonitor automáticamente. Una carga se envía cuando el auto arranca, así que una carga pausada o interrumpida, o una recarga con el auto estacionado, se convierte en una sola entrada. La energía siempre se mide, nunca se estima: elige un cargador (wallbox) o un medidor de energía que mida solo este auto, y/o el sensor del propio auto con la energía de su última carga. No envíes además las cargas con tu propia automatización, o cada carga se registrará dos veces.",
+        "data": {
+          "charging_log": "Registro de cargas",
+          "energy_meter": "Cargador (wallbox) o medidor de energía",
+          "vehicle_energy": "Energía de la última carga (auto)",
+          "odometer": "Odómetro",
+          "battery_level": "Nivel de batería",
+          "plug": "Enchufado",
+          "min_kwh": "Carga mínima"
+        },
+        "data_description": {
+          "charging_log": "Desactivado: no se registra nada. Solo registrar: cada carga aparece en el sensor Registro de cargas con lo que se enviaría, pero no se envía nada. Enviar: las cargas se envían a Spritmonitor.",
+          "energy_meter": "Un contador de energía total (kWh) del cargador, o un medidor que mida solo este auto. Se usa para las cargas en casa.",
+          "vehicle_energy": "Opcional. El dato del propio auto con la energía de su última carga, usado cuando el cargador no midió la carga (p. ej., carga pública). No elijas un sensor que la estime a partir del nivel de batería × capacidad.",
+          "odometer": "Obligatorio. El odómetro del auto: una carga termina cuando cambia.",
+          "battery_level": "Recomendado. Detecta las cargas y guarda el nivel de batería tras la carga (llena a partir del 99 %).",
+          "plug": "Opcional. Si se indica, solo cuenta la carga mientras este auto está enchufado, p. ej., cuando otro auto comparte el cargador.",
+          "min_kwh": "Las cargas más pequeñas no se envían."
+        }
+      }
+    },
+    "error": {
+      "odometer_required": "Elige el odómetro del auto.",
+      "energy_required": "Elige un cargador o medidor de energía, o la energía de la última carga del auto."
+    }
+  },
+  "issues": {
+    "charging_log_failing": {
+      "title": "Las cargas de {name} no se pueden enviar a Spritmonitor",
+      "description": "El registro de cargas no consigue enviar una carga: {reason}. Seguirá reintentándolo y este mensaje desaparecerá cuando se haya enviado una carga."
+    },
+    "charging_log_rejected": {
+      "title": "Spritmonitor rechazó una carga de {name}",
+      "description": "La carga del {date} no se guardó: {reason}. Agrégala a mano en Spritmonitor si hace falta. Este mensaje desaparecerá cuando se haya enviado una carga."
     }
   }
 }

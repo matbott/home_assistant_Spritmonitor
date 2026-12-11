@@ -1,6 +1,8 @@
 # Contenido para: config_flow.py
 
 from homeassistant import config_entries
+from homeassistant.core import callback
+from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
 import aiohttp
@@ -23,6 +25,16 @@ from .const import (
     VEHICLE_TYPE_COMBUSTION,
     VEHICLE_TYPE_ELECTRIC,
     VEHICLE_TYPE_PHEV,
+    CONF_CHARGING_LOG,
+    CHARGING_LOG_MODES,
+    CHARGING_LOG_OFF,
+    CONF_ENERGY_METER,
+    CONF_VEHICLE_ENERGY,
+    CONF_BATTERY_LEVEL,
+    CONF_ODOMETER,
+    CONF_PLUG,
+    CONF_MIN_KWH,
+    DEFAULT_MIN_KWH,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +52,17 @@ def normalize_bearer_token(token: str) -> str:
 
 class SpritmonitorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return SpritmonitorOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry) -> bool:
+        # The options hold the charging log, which needs an electricity tank
+        return config_entry.data.get(CONF_VEHICLE_TYPE) != VEHICLE_TYPE_COMBUSTION
 
     async def async_step_user(self, user_input=None):
         errors = {}
@@ -140,3 +163,47 @@ class SpritmonitorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             response.raise_for_status()
             vehicles = await response.json()
             return next((v for v in vehicles if v["id"] == vehicle_id), None)
+
+def _entity(domain: str, device_class: str | None = None) -> selector.EntitySelector:
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain, device_class=device_class))
+
+
+OPTIONS_SCHEMA = vol.Schema({
+    vol.Required(CONF_CHARGING_LOG, default=CHARGING_LOG_OFF): selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=CHARGING_LOG_MODES, translation_key="charging_log_mode",
+            mode=selector.SelectSelectorMode.LIST,
+        )
+    ),
+    vol.Optional(CONF_ENERGY_METER): _entity("sensor", "energy"),
+    vol.Optional(CONF_VEHICLE_ENERGY): _entity("sensor", "energy"),
+    vol.Optional(CONF_ODOMETER): _entity("sensor"),
+    vol.Optional(CONF_BATTERY_LEVEL): _entity("sensor", "battery"),
+    vol.Optional(CONF_PLUG): _entity("binary_sensor"),
+    vol.Required(CONF_MIN_KWH, default=DEFAULT_MIN_KWH): selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=0, max=10, step=0.1, unit_of_measurement="kWh", mode=selector.NumberSelectorMode.BOX
+        )
+    ),
+})
+
+
+class SpritmonitorOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Options of a vehicle: the charging log. Saving them reloads the vehicle."""
+
+    async def async_step_init(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            if user_input[CONF_CHARGING_LOG] != CHARGING_LOG_OFF:
+                if not user_input.get(CONF_ODOMETER):
+                    errors[CONF_ODOMETER] = "odometer_required"
+                if not (user_input.get(CONF_ENERGY_METER) or user_input.get(CONF_VEHICLE_ENERGY)):
+                    errors["base"] = "energy_required"
+            if not errors:
+                return self.async_create_entry(data=user_input)
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(OPTIONS_SCHEMA, user_input or self.config_entry.options),
+            errors=errors,
+        )

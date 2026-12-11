@@ -34,6 +34,7 @@
   },
   "entity": {
     "sensor": {
+      "charging_log": { "name": "Registo de carregamentos", "state": { "idle": "Inativo", "charge_open": "Carregamento aberto", "retrying": "A aguardar nova tentativa" } },
       "brand_model": { "name": "Marca e Modelo" },
       "license_plate": { "name": "Matrícula" },
       "total_distance": { "name": "Distância Total Percorrida" },
@@ -99,12 +100,53 @@
     }
   },
   "selector": {
+    "charging_log_mode": { "options": { "off": "Desligado", "log_only": "Apenas registar (não enviar)", "send": "Enviar para o Spritmonitor" } },
     "vehicle_type": {
       "options": {
         "combustion": "Combustão",
         "electric": "Elétrico",
         "phev": "Híbrido Plug-in (PHEV)"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Registo de carregamentos",
+        "description": "Registe cada carregamento no Spritmonitor automaticamente. Um carregamento é enviado quando o carro arranca, por isso um carregamento pausado ou interrompido, ou um reforço com o carro estacionado, torna-se uma única entrada. A energia é sempre medida, nunca estimada: escolha um carregador (wallbox) ou um contador de energia que meça apenas este carro, e/ou o sensor do próprio carro com a energia do último carregamento. Não envie também os carregamentos com a sua própria automação, ou cada carregamento ficará registado duas vezes.",
+        "data": {
+          "charging_log": "Registo de carregamentos",
+          "energy_meter": "Carregador (wallbox) ou contador de energia",
+          "vehicle_energy": "Energia do último carregamento (carro)",
+          "odometer": "Conta-quilómetros",
+          "battery_level": "Nível da bateria",
+          "plug": "Ligado à tomada",
+          "min_kwh": "Carregamento mínimo"
+        },
+        "data_description": {
+          "charging_log": "Desligado: nada é registado. Apenas registar: cada carregamento aparece no sensor Registo de carregamentos com o que seria enviado, mas nada é enviado. Enviar: os carregamentos são enviados para o Spritmonitor.",
+          "energy_meter": "Um contador de energia total (kWh) do carregador, ou um contador que meça apenas este carro. Usado para os carregamentos em casa.",
+          "vehicle_energy": "Opcional. O valor do próprio carro para a energia do último carregamento, usado quando o carregador não mediu o carregamento (p. ex. carregamento público). Não escolha um sensor que a estime a partir do nível da bateria × capacidade.",
+          "odometer": "Obrigatório. O conta-quilómetros do carro: um carregamento termina quando muda.",
+          "battery_level": "Recomendado. Deteta os carregamentos e guarda o nível da bateria após o carregamento (cheia a partir de 99%).",
+          "plug": "Opcional. Se indicado, o carregamento só conta enquanto este carro estiver ligado, p. ex. quando outro carro partilha o carregador.",
+          "min_kwh": "Os carregamentos mais pequenos não são enviados."
+        }
+      }
+    },
+    "error": {
+      "odometer_required": "Escolha o conta-quilómetros do carro.",
+      "energy_required": "Escolha um carregador ou contador de energia, ou a energia do último carregamento do carro."
+    }
+  },
+  "issues": {
+    "charging_log_failing": {
+      "title": "Os carregamentos de {name} não podem ser enviados para o Spritmonitor",
+      "description": "O registo de carregamentos não consegue enviar um carregamento: {reason}. Vai continuar a tentar, e esta mensagem desaparece quando um carregamento for enviado."
+    },
+    "charging_log_rejected": {
+      "title": "O Spritmonitor rejeitou um carregamento de {name}",
+      "description": "O carregamento de {date} não foi guardado: {reason}. Adicione-o manualmente no Spritmonitor se necessário. Esta mensagem desaparece quando um carregamento for enviado."
     }
   }
 }

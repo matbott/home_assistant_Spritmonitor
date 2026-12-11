@@ -61,6 +61,28 @@ VEHICLE_TYPE_COMBUSTION = "combustion"
 VEHICLE_TYPE_ELECTRIC = "electric"
 VEHICLE_TYPE_PHEV = "phev"
 
+# Charging log (options of an electric or plug-in hybrid vehicle)
+CONF_CHARGING_LOG = "charging_log"
+CHARGING_LOG_OFF = "off"
+CHARGING_LOG_LOG_ONLY = "log_only"
+CHARGING_LOG_SEND = "send"
+CHARGING_LOG_MODES = [CHARGING_LOG_OFF, CHARGING_LOG_LOG_ONLY, CHARGING_LOG_SEND]
+CONF_ENERGY_METER = "energy_meter"
+CONF_VEHICLE_ENERGY = "vehicle_energy"
+CONF_BATTERY_LEVEL = "battery_level"
+CONF_ODOMETER = "odometer"
+CONF_PLUG = "plug"
+CONF_MIN_KWH = "min_kwh"
+DEFAULT_MIN_KWH = 0.5
+
+# Fired for every charge the charging log finishes (sent, logged only, skipped, rejected)
+EVENT_CHARGE_LOGGED = "spritmonitor_charge_logged"
+API_FUELSORTS_URL = f"{API_BASE_URL}/fuelsorts.json"
+API_TANK_FUELINGS_URL_TPL = f"{API_BASE_URL}/vehicle/{{vehicle_id}}/tank/{{tank_id}}/fuelings.json"
+# Fuel sort "electricity", used when neither an earlier charge nor fuelsorts.json says otherwise
+DEFAULT_ELECTRICITY_FUELSORT_ID = 19
+QUANTITY_UNIT_KWH = 5
+
 # Service constants
 SERVICE_ADD_FUELING = "add_fueling"
 def _clientid(value):
