@@ -17,6 +17,7 @@ from .const import (
     CONF_APP_TOKEN,
     CONF_BEARER_TOKEN,
     API_BASE_URL,
+    AUTH_ERROR_STATUSES,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -200,6 +201,13 @@ async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: 
             except Exception:
                 resp_json = {"raw_response": resp_text}
 
+            if response.status in AUTH_ERROR_STATUSES:
+                # Ask the user for a new token rather than failing silently on every run.
+                entry.async_start_reauth(hass)
+                raise HomeAssistantError(
+                    f"Spritmonitor rejected the Application ID or Bearer Token (HTTP {response.status}). "
+                    "Re-enter them from the notification in Settings."
+                )
             if response.status != 200:
                 error_msg = resp_json.get("errors", resp_json.get("message", resp_text))
                 raise HomeAssistantError(f"API Error ({response.status}): {error_msg}")

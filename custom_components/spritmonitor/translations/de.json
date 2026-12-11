@@ -13,10 +13,18 @@
           "vehicle_type": "Fahrzeugtyp",
           "currency": "Währungssymbol (z.B.: $, €)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Spritmonitor-Token erneut eingeben",
+        "description": "Spritmonitor hat den Token für {name} abgelehnt. Erstelle auf der Spritmonitor-Website unter [API Zugriffstokens]({token_url}) einen neuen Bearer-Token und gib ihn unten ein. Ändere den Anwendungs-Token nur, wenn Spritmonitor eine ungültige Anwendungskennung gemeldet hat.",
+        "data": {
+          "bearer_token": "Bearer-Token",
+          "app_token": "Anwendungs-Token"
+        }
       }
     },
     "error": { "invalid_auth": "Authentifizierung fehlgeschlagen.", "cannot_connect": "Verbindung fehlgeschlagen." },
-    "abort": { "already_configured": "Das Fahrzeug ist bereits konfiguriert." }
+    "abort": { "already_configured": "Das Fahrzeug ist bereits konfiguriert.", "reauth_successful": "Der Token wurde aktualisiert und das Fahrzeug neu verbunden." }
   },
   "entity": {
     "sensor": {

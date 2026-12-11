@@ -13,10 +13,18 @@
           "vehicle_type": "Vehicle Type",
           "currency": "Currency Symbol (e.g., $, €)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-enter your Spritmonitor token",
+        "description": "Spritmonitor rejected the token for {name}. Create a new Bearer Token on the Spritmonitor website under [API access tokens]({token_url}) and enter it below. Only change the Application Token if Spritmonitor reported an invalid application identifier.",
+        "data": {
+          "bearer_token": "Bearer Token",
+          "app_token": "Application Token"
+        }
       }
     },
     "error": { "invalid_auth": "Authentication failed. Check the Application Token and Bearer Token, and that the Vehicle ID belongs to this account.", "cannot_connect": "Could not connect to Spritmonitor." },
-    "abort": { "already_configured": "This vehicle is already configured." }
+    "abort": { "already_configured": "This vehicle is already configured.", "reauth_successful": "The token was updated and the vehicle reconnected." }
   },
   "entity": {
     "sensor": {

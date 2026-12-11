@@ -6,6 +6,7 @@ from datetime import timedelta, datetime
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.const import UnitOfEnergy
@@ -27,12 +28,25 @@ from .const import (
     CONF_VEHICLE_TYPE,
     VEHICLE_TYPE_ELECTRIC,
     API_TANKS_URL_TPL,
+    AUTH_ERROR_STATUSES,
 )
 
 from .services import async_setup_services
 from .tanks import resolve_tank_ids
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _raise_if_rejected(response: aiohttp.ClientResponse) -> None:
+    """Ask the user to re-enter their token when Spritmonitor refuses it.
+
+    Raising ConfigEntryAuthFailed makes Home Assistant start the re-authentication flow instead
+    of retrying with a token that will keep failing.
+    """
+    if response.status in AUTH_ERROR_STATUSES:
+        raise ConfigEntryAuthFailed(
+            f"Spritmonitor rejected the Application ID or Bearer Token (HTTP {response.status})"
+        )
 
 
 def _tank_id_of(fueling: dict) -> int | None:
@@ -111,6 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         """Fetch and process data from the API endpoint."""
         try:
             async with session.get(API_VEHICLES_URL, headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
+                _raise_if_rejected(response)
                 response.raise_for_status()
                 vehicles = await response.json()
                 vehicle_info = next((v for v in vehicles if v["id"] == vehicle_id), None)
@@ -129,6 +144,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
             fuelings_url = API_FUELINGS_URL_TPL.format(vehicle_id=vehicle_id)
             async with session.get(f"{fuelings_url}?limit=20", headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
+                _raise_if_rejected(response)
                 response.raise_for_status()
                 all_fuelings = await response.json()
 
@@ -197,6 +213,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "last_electric_charge": last_electric_charge, "reminders": reminders,
                 "tanks": tanks, "tank_ids": tank_ids,
             }
+        except ConfigEntryAuthFailed:
+            # Must not be turned into UpdateFailed below, or Home Assistant would keep retrying
+            # instead of asking for a new token.
+            raise
         except aiohttp.ClientError as e:
             raise UpdateFailed(f"Connection error with Spritmonitor: {e}")
         except Exception as e:

@@ -42,7 +42,7 @@ async def test_api_error_retries_setup(hass, aioclient_mock):
 
 async def test_failed_fuelings_request_retries_setup(hass, aioclient_mock):
     aioclient_mock.get(API_VEHICLES_URL, json=[VEHICLE])
-    aioclient_mock.get(API_FUELINGS_URL_TPL.format(vehicle_id=VEHICLE_ID), status=401)
+    aioclient_mock.get(API_FUELINGS_URL_TPL.format(vehicle_id=VEHICLE_ID), status=500)
     entry = make_entry()
     await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.SETUP_RETRY
