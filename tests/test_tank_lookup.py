@@ -72,7 +72,7 @@ async def test_phev_split_follows_tank_types(hass, aioclient_mock):
     entry = make_entry(vehicle_type="phev")
     assert await setup_entry(hass, entry)
 
-    data = hass.data[DOMAIN][entry.entry_id].data
+    data = entry.runtime_data.data
     assert data["tank_ids"] == {"fuel": 2, "electric": 1}
     assert [f["id"] for f in data["gas_refuelings"]] == [11, 10]
     assert [f["id"] for f in data["electric_charges"]] == [21, 20]  # tank id sent as text too
@@ -89,7 +89,7 @@ async def test_phev_falls_back_without_tanks(hass, aioclient_mock):
     entry = make_entry(vehicle_type="phev")
     assert await setup_entry(hass, entry)
 
-    data = hass.data[DOMAIN][entry.entry_id].data
+    data = entry.runtime_data.data
     assert data["tanks"] is None
     assert data["tank_ids"] == {"fuel": 1, "electric": 2}
     assert [f["id"] for f in data["gas_refuelings"]] == [21, 20]
@@ -105,7 +105,7 @@ async def test_diesel_with_adblue_uses_only_the_diesel_tank(hass, aioclient_mock
     entry = make_entry()
     assert await setup_entry(hass, entry)
 
-    data = hass.data[DOMAIN][entry.entry_id].data
+    data = entry.runtime_data.data
     assert [f["id"] for f in data["refuelings"]] == [1]
     assert data["electric_charges"] == []
 
@@ -123,7 +123,7 @@ async def test_bi_fuel_car_uses_its_main_tank(hass, aioclient_mock):
     )
     entry = make_entry()
     assert await setup_entry(hass, entry)
-    assert [f["id"] for f in hass.data[DOMAIN][entry.entry_id].data["refuelings"]] == [2]
+    assert [f["id"] for f in entry.runtime_data.data["refuelings"]] == [2]
 
 
 def test_cost_sensors_pick_the_same_tank_as_the_split():

@@ -108,6 +108,6 @@ async def test_sensors_unavailable_after_failed_update(hass, aioclient_mock):
 
     aioclient_mock.clear_requests()
     aioclient_mock.get("https://api.spritmonitor.de/v1/vehicles.json", status=500)
-    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert sensor_state(hass, "total_distance").state == "unavailable"

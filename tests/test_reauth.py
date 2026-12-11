@@ -64,7 +64,7 @@ async def test_token_revoked_while_running_starts_reauth(hass, aioclient_mock):
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(API_VEHICLES_URL, status=401)
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     await coordinator.async_refresh()
     await hass.async_block_till_done()
 

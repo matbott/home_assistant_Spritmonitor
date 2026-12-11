@@ -4,6 +4,7 @@ from datetime import datetime as dt
 import logging
 import aiohttp
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.exceptions import HomeAssistantError
@@ -216,10 +217,10 @@ async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: 
 
             _LOGGER.info("Fueling successfully added for vehicle %s (tank %s)", vehicle_id, tank_id)
 
-            coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-            if coordinator:
+            # The coordinator only exists while the vehicle is loaded
+            if entry.state is ConfigEntryState.LOADED:
                 _LOGGER.debug("Refreshing data coordinator for vehicle %s", vehicle_id)
-                await coordinator.async_request_refresh()
+                await entry.runtime_data.async_request_refresh()
 
     except aiohttp.ClientError as err:
         raise HomeAssistantError(f"Connection error: {err}") from err

@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.const import UnitOfEnergy
+from homeassistant.const import Platform, UnitOfEnergy
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -36,6 +36,11 @@ from .tanks import resolve_tank_ids
 
 _LOGGER = logging.getLogger(__name__)
 
+PLATFORMS = [Platform.SENSOR]
+
+# The vehicle's data coordinator is kept on its config entry (entry.runtime_data).
+type SpritmonitorConfigEntry = ConfigEntry[DataUpdateCoordinator[dict]]
+
 
 def _raise_if_rejected(response: aiohttp.ClientResponse) -> None:
     """Ask the user to re-enter their token when Spritmonitor refuses it.
@@ -61,9 +66,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     return True
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry) -> bool:
     """Set up Spritmonitor from a config entry."""
-    hass.data.setdefault(DOMAIN, {})
 
     vehicle_id = entry.data[CONF_VEHICLE_ID]
     app_token = entry.data[CONF_APP_TOKEN]
@@ -224,18 +228,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             raise UpdateFailed(f"Error fetching data from Spritmonitor: {e}")
 
     coordinator = DataUpdateCoordinator(
-        hass, _LOGGER, name=f"spritmonitor_{vehicle_id}",
+        hass, _LOGGER, config_entry=entry, name=f"spritmonitor_{vehicle_id}",
         update_method=async_update_data,
         update_interval=timedelta(hours=update_interval_hours),
     )
 
     await coordinator.async_config_entry_first_refresh()
-    hass.data[DOMAIN][entry.entry_id] = coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+    entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, ["sensor"])
-    if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
-    return unload_ok
+async def async_unload_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry) -> bool:
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

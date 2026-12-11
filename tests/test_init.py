@@ -12,7 +12,7 @@ async def test_setup_and_unload(hass, aioclient_mock):
     assert await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
 
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     # Fuelings are sorted newest first, whatever order the API returns them in
     assert [f["id"] for f in coordinator.data["refuelings"]] == [3, 2, 1]
     assert coordinator.data["last_refueling"]["id"] == 3
@@ -23,7 +23,6 @@ async def test_setup_and_unload(hass, aioclient_mock):
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.NOT_LOADED
-    assert entry.entry_id not in hass.data[DOMAIN]
 
 
 async def test_vehicle_not_found_retries_setup(hass, aioclient_mock):
@@ -55,7 +54,7 @@ async def test_reminders_are_optional(hass, aioclient_mock):
     entry = make_entry()
     assert await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.data[DOMAIN][entry.entry_id].data["reminders"] is None
+    assert entry.runtime_data.data["reminders"] is None
     assert sensor_state(hass, "next_service_note").state == "unknown"
 
 
@@ -68,7 +67,7 @@ async def test_electric_vehicle_uses_all_fuelings_as_charges(hass, aioclient_moc
     mock_api(aioclient_mock, vehicles=[ev], fuelings=charges)
     entry = make_entry(vehicle_type="electric")
     assert await setup_entry(hass, entry)
-    data = hass.data[DOMAIN][entry.entry_id].data
+    data = entry.runtime_data.data
     assert [c["id"] for c in data["electric_charges"]] == [2, 1]
     assert data["refuelings"] is data["electric_charges"]
     assert data["gas_refuelings"] == []
@@ -83,7 +82,7 @@ async def test_phev_splits_fuelings_by_tank(hass, aioclient_mock):
     mock_api(aioclient_mock, fuelings=fuelings)
     entry = make_entry(vehicle_type="phev")
     assert await setup_entry(hass, entry)
-    data = hass.data[DOMAIN][entry.entry_id].data
+    data = entry.runtime_data.data
     assert [f["id"] for f in data["gas_refuelings"]] == [1]
     assert [f["id"] for f in data["electric_charges"]] == [2]
     assert data["last_electric_charge"]["id"] == 2
