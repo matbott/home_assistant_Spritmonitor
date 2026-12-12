@@ -95,6 +95,10 @@
   },
   "selector": {
     "charging_log_mode": { "options": { "off": "Off", "log_only": "Log only (don't send)", "send": "Send to Spritmonitor" } },
+    "tires": { "options": { "none": "Not set", "summertires": "Summer tyres", "wintertires": "Winter tyres", "allyeartires": "All-season tyres" } },
+    "driving_style": { "options": { "none": "Not set", "slow": "Slow (economical)", "normal": "Normal", "fast": "Fast (sporty)" } },
+    "streets": { "options": { "autobahn": "Motorway", "city": "City", "land": "Country roads" } },
+    "cost_mode": { "options": { "none": "No cost", "fixed": "Fixed price per kWh", "price_entity": "Price per kWh from an entity", "cost_entity": "Cost from an entity" } },
     "vehicle_type": {
       "options": {
         "combustion": "Combustion",
@@ -106,6 +110,15 @@
   "options": {
     "step": {
       "init": {
+        "title": "Vehicle options",
+        "menu_options": {
+          "charging_log": "Charging log",
+          "details": "Entry details (tyres, roads, extras…)",
+          "place": "Charging place",
+          "cost": "Cost of charging"
+        }
+      },
+      "charging_log": {
         "title": "Charging log",
         "description": "Log each charge to Spritmonitor automatically. A charge is sent once the car drives off, so a paused or interrupted charge, or a top-up while parked, becomes one entry. Energy is always measured, never estimated: pick a wallbox or energy meter that measures only this car, and/or the car's own sensor for the energy of its last charge. Don't also send charges with your own automation, or every charge is logged twice.",
         "data": {
@@ -126,12 +139,79 @@
           "plug": "Optional. If set, charging only counts while this car is plugged in, e.g. when another car shares the wallbox.",
           "min_kwh": "Smaller charges are not sent."
         }
+      },
+      "details": {
+        "title": "Entry details",
+        "description": "What goes into each charge entry, as in the Spritmonitor app. Each detail can be a fixed value, or read from an entity (e.g. a helper or template sensor) when the charge starts. Leave anything you don't know empty: a wrong fixed value ends up on every charge.",
+        "data": {
+          "note": "Note",
+          "tires": "Tyres",
+          "tires_entity": "Tyres from entity",
+          "driving_style": "Driving style",
+          "driving_style_entity": "Driving style from entity",
+          "streets": "Roads",
+          "streets_entity": "Roads from entity",
+          "ac_entity": "A/C",
+          "heating_entity": "Park heating",
+          "trailer_entity": "Trailer",
+          "bc_consumption_entity": "Trip computer: consumption",
+          "bc_quantity_entity": "Trip computer: quantity",
+          "bc_speed_entity": "Trip computer: average speed"
+        },
+        "data_description": {
+          "note": "Added to every entry.",
+          "tires_entity": "Overrides the fixed choice. Its state can be e.g. summer, winter or all year.",
+          "driving_style_entity": "Overrides the fixed choice. Its state can be e.g. eco/slow, normal or sport/fast.",
+          "streets_entity": "Overrides the fixed choice. Its state can list e.g. motorway, city, country.",
+          "ac_entity": "Ticked if this entity was on at any time since the previous charge (e.g. the car's climate control or a template binary sensor).",
+          "heating_entity": "The same, for park heating or preconditioning.",
+          "trailer_entity": "The same, for a trailer.",
+          "bc_consumption_entity": "Read when the charge starts. Converted to the vehicle's trip computer unit in Spritmonitor where possible (e.g. mi/kWh to kWh/100 km); otherwise it isn't sent.",
+          "bc_quantity_entity": "Read when the charge starts, in kWh (or litres for fuel).",
+          "bc_speed_entity": "Read when the charge starts. Converted to km/h or mph, matching the vehicle's distance unit in Spritmonitor."
+        }
+      },
+      "place": {
+        "title": "Charging place",
+        "description": "Where the car charged. At home, the details below are sent; elsewhere, the zone's name. Without a location tracker, charges your wallbox measured count as home.",
+        "data": {
+          "location_tracker": "Car location",
+          "home_station": "Company at home",
+          "home_location": "Location at home",
+          "home_country": "Country at home",
+          "send_position": "Send the position"
+        },
+        "data_description": {
+          "location_tracker": "The car's device tracker (or a person). Decides whether a charge was at home.",
+          "home_station": "E.g. your wallbox or energy supplier, shown as the charging company.",
+          "home_location": "E.g. Home.",
+          "home_country": "The country of your home charger. Only countries Spritmonitor knows are listed.",
+          "send_position": "Sends the charging position (the car's location, or your home's when at home) to Spritmonitor. Off by default."
+        }
+      },
+      "cost": {
+        "title": "Cost of charging",
+        "description": "The price sent with each charge, in the currency of your previous charges in Spritmonitor (otherwise your Spritmonitor account's currency). A fixed price or a price sensor applies to charges your wallbox measured, as it's your home tariff.",
+        "data": {
+          "cost_mode": "Cost",
+          "price_per_kwh": "Price per kWh",
+          "price_entity_id": "Price per kWh from entity",
+          "cost_entity_id": "Cost from entity"
+        },
+        "data_description": {
+          "cost_mode": "No cost, a fixed price per kWh, a price-per-kWh sensor, or a sensor with the cost itself.",
+          "price_per_kwh": "Your home tariff per kWh.",
+          "price_entity_id": "E.g. your energy supplier's current rate. Read as the energy goes in, so a charge across peak and off-peak hours gets the right average.",
+          "cost_entity_id": "E.g. the charger's session cost, or a running total. Its increase during the charge is sent."
+        }
       }
     },
     "error": {
       "odometer_required": "Pick the car's odometer.",
       "energy_required": "Pick a wallbox or energy meter, or the car's energy of the last charge.",
-      "battery_required": "Pick the battery level as well: without a wallbox or meter, it's what shows the car is charging."
+      "battery_required": "Pick the battery level as well: without a wallbox or meter, it's what shows the car is charging.",
+      "price_required": "Enter the price per kWh.",
+      "entity_required": "Pick the entity."
     }
   },
   "issues": {

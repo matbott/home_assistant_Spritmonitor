@@ -35,7 +35,36 @@ from .const import (
     CONF_PLUG,
     CONF_MIN_KWH,
     DEFAULT_MIN_KWH,
+    CONF_NOTE,
+    CONF_TIRES,
+    CONF_TIRES_ENTITY,
+    CONF_DRIVING_STYLE,
+    CONF_DRIVING_STYLE_ENTITY,
+    CONF_STREETS,
+    CONF_STREETS_ENTITY,
+    CONF_AC_ENTITY,
+    CONF_HEATING_ENTITY,
+    CONF_TRAILER_ENTITY,
+    CONF_BC_CONSUMPTION,
+    CONF_BC_QUANTITY,
+    CONF_BC_SPEED,
+    NOT_SET,
+    CONF_LOCATION_TRACKER,
+    CONF_HOME_STATION,
+    CONF_HOME_LOCATION,
+    CONF_HOME_COUNTRY,
+    CONF_SEND_POSITION,
+    CONF_COST_MODE,
+    COST_MODES,
+    COST_NONE,
+    COST_FIXED,
+    COST_PRICE_ENTITY,
+    COST_COST_ENTITY,
+    CONF_PRICE_PER_KWH,
+    CONF_PRICE_ENTITY,
+    CONF_COST_ENTITY,
 )
+from .entry_fields import COUNTRY_IDS, DRIVING_STYLES, STREETS, TIRES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -164,11 +193,29 @@ class SpritmonitorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vehicles = await response.json()
             return next((v for v in vehicles if v["id"] == vehicle_id), None)
 
-def _entity(domain: str, device_class: str | None = None) -> selector.EntitySelector:
-    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain, device_class=device_class))
+def _entity(domain=None, device_class: str | None = None) -> selector.EntitySelector:
+    config = {}
+    if domain:
+        config["domain"] = domain
+    if device_class:
+        config["device_class"] = device_class
+    return selector.EntitySelector(selector.EntitySelectorConfig(**config))
 
 
-OPTIONS_SCHEMA = vol.Schema({
+def _choice(options: list[str], key: str, multiple: bool = False) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=options, translation_key=key, multiple=multiple,
+            mode=selector.SelectSelectorMode.LIST if multiple else selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+_TEXT = selector.TextSelector()
+# Entities whose state can say which tyres, driving style or roads (helpers, selects, templates)
+_STATE_ENTITY = _entity(["input_select", "select", "sensor", "input_text", "text"])
+
+CHARGING_LOG_SCHEMA = vol.Schema({
     vol.Required(CONF_CHARGING_LOG, default=CHARGING_LOG_OFF): selector.SelectSelector(
         selector.SelectSelectorConfig(
             options=CHARGING_LOG_MODES, translation_key="charging_log_mode",
@@ -187,26 +234,99 @@ OPTIONS_SCHEMA = vol.Schema({
     ),
 })
 
+DETAILS_SCHEMA = vol.Schema({
+    vol.Optional(CONF_NOTE): _TEXT,
+    vol.Required(CONF_TIRES, default=NOT_SET): _choice([NOT_SET, *TIRES], "tires"),
+    vol.Optional(CONF_TIRES_ENTITY): _STATE_ENTITY,
+    vol.Required(CONF_DRIVING_STYLE, default=NOT_SET): _choice([NOT_SET, *DRIVING_STYLES], "driving_style"),
+    vol.Optional(CONF_DRIVING_STYLE_ENTITY): _STATE_ENTITY,
+    vol.Optional(CONF_STREETS, default=[]): _choice(list(STREETS), "streets", multiple=True),
+    vol.Optional(CONF_STREETS_ENTITY): _STATE_ENTITY,
+    vol.Optional(CONF_AC_ENTITY): _entity(),
+    vol.Optional(CONF_HEATING_ENTITY): _entity(),
+    vol.Optional(CONF_TRAILER_ENTITY): _entity(),
+    vol.Optional(CONF_BC_CONSUMPTION): _entity("sensor"),
+    vol.Optional(CONF_BC_QUANTITY): _entity("sensor"),
+    vol.Optional(CONF_BC_SPEED): _entity("sensor"),
+})
+
+PLACE_SCHEMA = vol.Schema({
+    vol.Optional(CONF_LOCATION_TRACKER): _entity(["device_tracker", "person"]),
+    vol.Optional(CONF_HOME_STATION): _TEXT,
+    vol.Optional(CONF_HOME_LOCATION): _TEXT,
+    # The countries Spritmonitor knows, named in the user's language by Home Assistant
+    vol.Optional(CONF_HOME_COUNTRY): selector.CountrySelector(
+        selector.CountrySelectorConfig(countries=list(COUNTRY_IDS))
+    ),
+    vol.Required(CONF_SEND_POSITION, default=False): selector.BooleanSelector(),
+})
+
+COST_SCHEMA = vol.Schema({
+    vol.Required(CONF_COST_MODE, default=COST_NONE): _choice(COST_MODES, "cost_mode"),
+    vol.Optional(CONF_PRICE_PER_KWH): selector.NumberSelector(
+        selector.NumberSelectorConfig(min=0, max=10, step=0.001, mode=selector.NumberSelectorMode.BOX)
+    ),
+    vol.Optional(CONF_PRICE_ENTITY): _entity(["sensor", "input_number", "number"]),
+    vol.Optional(CONF_COST_ENTITY): _entity(["sensor", "input_number", "number"]),
+})
+
+# The options each page owns: saving a page replaces exactly these, so a cleared field is cleared
+PAGES = {
+    "charging_log": CHARGING_LOG_SCHEMA,
+    "details": DETAILS_SCHEMA,
+    "place": PLACE_SCHEMA,
+    "cost": COST_SCHEMA,
+}
+
 
 class SpritmonitorOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Options of a vehicle: the charging log. Saving them reloads the vehicle."""
+    """Options of a vehicle: the charging log. Saving a page reloads the vehicle."""
 
     async def async_step_init(self, user_input=None):
+        return self.async_show_menu(step_id="init", menu_options=list(PAGES))
+
+    async def async_step_charging_log(self, user_input=None):
+        errors = {}
+        if user_input is not None and user_input[CONF_CHARGING_LOG] != CHARGING_LOG_OFF:
+            if not user_input.get(CONF_ODOMETER):
+                errors[CONF_ODOMETER] = "odometer_required"
+            if not (user_input.get(CONF_ENERGY_METER) or user_input.get(CONF_VEHICLE_ENERGY)):
+                errors["base"] = "energy_required"
+            elif not user_input.get(CONF_ENERGY_METER) and not user_input.get(CONF_BATTERY_LEVEL):
+                # Without a meter, the battery level is what shows the car is charging
+                errors[CONF_BATTERY_LEVEL] = "battery_required"
+        return self._page("charging_log", user_input, errors)
+
+    async def async_step_details(self, user_input=None):
+        return self._page("details", user_input, {})
+
+    async def async_step_place(self, user_input=None):
+        return self._page("place", user_input, {})
+
+    async def async_step_cost(self, user_input=None):
         errors = {}
         if user_input is not None:
-            if user_input[CONF_CHARGING_LOG] != CHARGING_LOG_OFF:
-                if not user_input.get(CONF_ODOMETER):
-                    errors[CONF_ODOMETER] = "odometer_required"
-                if not (user_input.get(CONF_ENERGY_METER) or user_input.get(CONF_VEHICLE_ENERGY)):
-                    errors["base"] = "energy_required"
-                elif not user_input.get(CONF_ENERGY_METER) and not user_input.get(CONF_BATTERY_LEVEL):
-                    # Without a meter, the battery level is what shows the car is charging
-                    errors[CONF_BATTERY_LEVEL] = "battery_required"
-            if not errors:
-                return self.async_create_entry(data=user_input)
+            mode = user_input[CONF_COST_MODE]
+            if mode == COST_FIXED and not user_input.get(CONF_PRICE_PER_KWH):
+                errors[CONF_PRICE_PER_KWH] = "price_required"
+            elif mode == COST_PRICE_ENTITY and not user_input.get(CONF_PRICE_ENTITY):
+                errors[CONF_PRICE_ENTITY] = "entity_required"
+            elif mode == COST_COST_ENTITY and not user_input.get(CONF_COST_ENTITY):
+                errors[CONF_COST_ENTITY] = "entity_required"
+        return self._page("cost", user_input, errors)
 
+    def _page(self, page: str, user_input, errors: dict):
+        schema = PAGES[page]
+        if user_input is not None and not errors:
+            keys = {str(key) for key in schema.schema}
+            options = {key: value for key, value in self.config_entry.options.items() if key not in keys}
+            return self.async_create_entry(data={**options, **user_input})
+        suggested = dict(user_input or self.config_entry.options)
+        if page == "place" and CONF_HOME_COUNTRY not in suggested and self.hass.config.country in COUNTRY_IDS:
+            # Start from Home Assistant's own country
+            suggested[CONF_HOME_COUNTRY] = self.hass.config.country
         return self.async_show_form(
-            step_id="init",
-            data_schema=self.add_suggested_values_to_schema(OPTIONS_SCHEMA, user_input or self.config_entry.options),
+            step_id=page,
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
             errors=errors,
         )

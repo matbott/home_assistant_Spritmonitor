@@ -101,6 +101,10 @@
   },
   "selector": {
     "charging_log_mode": { "options": { "off": "Desligado", "log_only": "Apenas registar (não enviar)", "send": "Enviar para o Spritmonitor" } },
+    "tires": { "options": { "none": "Não definido", "summertires": "Pneus de verão", "wintertires": "Pneus de inverno", "allyeartires": "Pneus para todo o ano" } },
+    "driving_style": { "options": { "none": "Não definido", "slow": "Calmo", "normal": "Normal", "fast": "Rápido" } },
+    "streets": { "options": { "autobahn": "Autoestrada", "city": "Cidade", "land": "Estrada nacional" } },
+    "cost_mode": { "options": { "none": "Sem custo", "fixed": "Preço fixo por kWh", "price_entity": "Preço por kWh a partir de uma entidade", "cost_entity": "Custo a partir de uma entidade" } },
     "vehicle_type": {
       "options": {
         "combustion": "Combustão",
@@ -112,6 +116,15 @@
   "options": {
     "step": {
       "init": {
+        "title": "Opções do veículo",
+        "menu_options": {
+          "charging_log": "Registo de carregamentos",
+          "details": "Detalhes da entrada (pneus, estradas, extras…)",
+          "place": "Local de carregamento",
+          "cost": "Custo do carregamento"
+        }
+      },
+      "charging_log": {
         "title": "Registo de carregamentos",
         "description": "Registe cada carregamento no Spritmonitor automaticamente. Um carregamento é enviado quando o carro arranca, por isso um carregamento pausado ou interrompido, ou um reforço com o carro estacionado, torna-se uma única entrada. A energia é sempre medida, nunca estimada: escolha um carregador (wallbox) ou um contador de energia que meça apenas este carro, e/ou o sensor do próprio carro com a energia do último carregamento. Não envie também os carregamentos com a sua própria automação, ou cada carregamento ficará registado duas vezes.",
         "data": {
@@ -132,12 +145,79 @@
           "plug": "Opcional. Se indicado, o carregamento só conta enquanto este carro estiver ligado, p. ex. quando outro carro partilha o carregador.",
           "min_kwh": "Os carregamentos mais pequenos não são enviados."
         }
+      },
+      "details": {
+        "title": "Detalhes da entrada",
+        "description": "O que entra em cada registo de carregamento, como na app do Spritmonitor. Cada detalhe pode ser um valor fixo ou ser lido de uma entidade (p. ex. um auxiliar ou um sensor de modelo) quando o carregamento começa. Deixe vazio o que não souber: um valor fixo errado fica em todos os carregamentos.",
+        "data": {
+          "note": "Nota",
+          "tires": "Pneus",
+          "tires_entity": "Pneus a partir de entidade",
+          "driving_style": "Estilo de condução",
+          "driving_style_entity": "Estilo de condução a partir de entidade",
+          "streets": "Estradas",
+          "streets_entity": "Estradas a partir de entidade",
+          "ac_entity": "Ar condicionado",
+          "heating_entity": "Aquecimento estacionário",
+          "trailer_entity": "Reboque",
+          "bc_consumption_entity": "Computador de bordo: consumo",
+          "bc_quantity_entity": "Computador de bordo: quantidade",
+          "bc_speed_entity": "Computador de bordo: velocidade média"
+        },
+        "data_description": {
+          "note": "Adicionada a cada entrada.",
+          "tires_entity": "Tem prioridade sobre a escolha fixa. O estado pode ser p. ex. verão, inverno ou todo o ano.",
+          "driving_style_entity": "Tem prioridade sobre a escolha fixa. O estado pode ser p. ex. eco/lento, normal ou sport/rápido.",
+          "streets_entity": "Tem prioridade sobre a escolha fixa. O estado pode listar p. ex. autoestrada, cidade, estrada nacional.",
+          "ac_entity": "Marcado se esta entidade esteve ligada em algum momento desde o carregamento anterior (p. ex. a climatização do carro ou um sensor binário de modelo).",
+          "heating_entity": "O mesmo, para aquecimento estacionário ou pré-climatização.",
+          "trailer_entity": "O mesmo, para um reboque.",
+          "bc_consumption_entity": "Lido quando o carregamento começa. Convertido para a unidade do computador de bordo do veículo no Spritmonitor quando possível (p. ex. mi/kWh para kWh/100 km); caso contrário, não é enviado.",
+          "bc_quantity_entity": "Lido quando o carregamento começa, em kWh (ou litros para combustível).",
+          "bc_speed_entity": "Lido quando o carregamento começa. Convertido para km/h ou mph, conforme a unidade de distância do veículo no Spritmonitor."
+        }
+      },
+      "place": {
+        "title": "Local de carregamento",
+        "description": "Onde o carro carregou. Em casa são enviados os dados abaixo; noutro lado, o nome da zona. Sem localizador, os carregamentos medidos pelo seu carregador contam como em casa.",
+        "data": {
+          "location_tracker": "Localização do carro",
+          "home_station": "Empresa em casa",
+          "home_location": "Local em casa",
+          "home_country": "País em casa",
+          "send_position": "Enviar a posição"
+        },
+        "data_description": {
+          "location_tracker": "O localizador do carro (ou uma pessoa). Decide se um carregamento foi em casa.",
+          "home_station": "P. ex. o seu carregador ou fornecedor de energia, mostrado como empresa de carregamento.",
+          "home_location": "P. ex. Casa.",
+          "home_country": "O país do seu carregador de casa. Só aparecem os países que o Spritmonitor conhece.",
+          "send_position": "Envia para o Spritmonitor a posição do carregamento (a localização do carro ou, em casa, a da sua casa). Desligado por predefinição."
+        }
+      },
+      "cost": {
+        "title": "Custo do carregamento",
+        "description": "O preço enviado com cada carregamento, na moeda dos seus carregamentos anteriores no Spritmonitor (caso contrário, a moeda da sua conta Spritmonitor). Um preço fixo ou um sensor de preço aplica-se aos carregamentos medidos pelo seu carregador, porque é a sua tarifa doméstica.",
+        "data": {
+          "cost_mode": "Custo",
+          "price_per_kwh": "Preço por kWh",
+          "price_entity_id": "Preço por kWh a partir de entidade",
+          "cost_entity_id": "Custo a partir de entidade"
+        },
+        "data_description": {
+          "cost_mode": "Sem custo, um preço fixo por kWh, um sensor com o preço por kWh ou um sensor com o próprio custo.",
+          "price_per_kwh": "A sua tarifa doméstica por kWh.",
+          "price_entity_id": "P. ex. a tarifa atual do seu fornecedor de energia. É lida enquanto a energia entra, por isso um carregamento entre horas de ponta e de vazio obtém a média certa.",
+          "cost_entity_id": "P. ex. o custo da sessão do carregador ou um total acumulado. É enviado o seu aumento durante o carregamento."
+        }
       }
     },
     "error": {
       "odometer_required": "Escolha o conta-quilómetros do carro.",
       "energy_required": "Escolha um carregador ou contador de energia, ou a energia do último carregamento do carro.",
-      "battery_required": "Escolha também o nível da bateria: sem carregador nem contador, é ele que mostra que o carro está a carregar."
+      "battery_required": "Escolha também o nível da bateria: sem carregador nem contador, é ele que mostra que o carro está a carregar.",
+      "price_required": "Introduza o preço por kWh.",
+      "entity_required": "Escolha a entidade."
     }
   },
   "issues": {
