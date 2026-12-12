@@ -11,7 +11,10 @@ The rules:
   plugged in, so another car on a shared wallbox isn't logged.
 - The car's own per-charge energy figure only counts while a charge is open, or if it changed
   just before one opened (a car often reports both at once). A figure that arrives late, after
-  the car has driven off, doesn't open a charge at the next stop.
+  the car has driven off, doesn't open a charge at the next stop. A figure from just before the
+  charge is only provisional: if the car reports another figure during the charge, that one
+  replaces it rather than being added, since the earlier one may be a previous charge's late
+  figure.
 - A charge closes when the car drives off (the odometer moves). Pausing, unplugging and
   plugging back in, or a top-up a few hours later, all stay one charge while the car is parked.
 - Energy is measured, never estimated: the meter's increase during the charge, otherwise the
@@ -83,6 +86,9 @@ class OpenCharge:
     vehicle_session_kwh: float | None = None
     # A plug-in during the charge: the car's next figure belongs to a new session
     vehicle_new_session: bool = False
+    # The session's figure arrived just before the charge opened, so it may belong to an
+    # earlier charge: a figure reported during the charge replaces it instead of adding to it
+    vehicle_session_provisional: bool = False
 
     @property
     def vehicle_energy_kwh(self) -> float | None:
@@ -306,17 +312,19 @@ class ChargeTracker:
                 # The car reported this charge's figure just before the charge was seen
                 self.open.vehicle_energy_baseline = previous
                 self.open.vehicle_session_kwh = self.vehicle_energy
+                self.open.vehicle_session_provisional = True
         return self.open
 
     @staticmethod
     def _add_vehicle_figure(charge: OpenCharge, value: float, now: datetime) -> None:
-        if charge.vehicle_session_kwh is not None and (
+        if charge.vehicle_session_kwh is not None and not charge.vehicle_session_provisional and (
             charge.vehicle_new_session or value < charge.vehicle_session_kwh
         ):
             # A new session (after a re-plug, or the figure dropped): bank the last one
             charge.vehicle_sessions_kwh = round(charge.vehicle_sessions_kwh + charge.vehicle_session_kwh, 3)
         charge.vehicle_session_kwh = value
         charge.vehicle_new_session = False
+        charge.vehicle_session_provisional = False
         charge.last_activity = now
 
     def _close(self, now: datetime) -> None:

@@ -367,3 +367,31 @@ def test_meter_unavailable_during_a_drive_is_not_trusted():
     drive_off(car, minutes=120)
     car.update_meter(130.0, at(600))
     assert car.open is None
+
+
+def test_late_figure_just_before_the_next_charge_is_not_added_to_it():
+    """Review of #42: the previous charge's figure (30 kWh) arrives at the next stop, and a new
+    charge starts there within minutes. Its own figure (25 kWh) replaces the late one rather
+    than being added to it: 25 kWh, not 55 kWh."""
+    car = parked_car()
+    car.update_vehicle_energy(12.0, at(-60))
+    car.update_battery(80, at(60))
+    [skipped] = drive_off(car, distance=15, minutes=120)  # figure not in yet
+    assert skipped.skip_reason == SKIP_NO_ENERGY
+
+    car.update_vehicle_energy(30.0, at(180))  # late figure of the charge at 10,000
+    car.update_battery(35, at(181))  # car parked at 10,015 after the drive
+    car.update_battery(40, at(185))  # a new charge starts
+    car.update_vehicle_energy(25.0, at(300))
+    [charge] = drive_off(car, minutes=600)
+    assert (charge.energy_kwh, charge.odometer) == (25.0, 10_015)
+
+
+def test_provisional_figure_replaced_even_when_bigger():
+    car = parked_car()
+    car.update_vehicle_energy(12.0, at(-60))
+    car.update_vehicle_energy(30.0, at(0))  # late figure of an earlier charge
+    car.update_battery(60, at(5))
+    car.update_vehicle_energy(41.0, at(90))
+    [charge] = drive_off(car)
+    assert charge.energy_kwh == 41.0
