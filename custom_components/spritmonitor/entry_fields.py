@@ -101,6 +101,9 @@ _CONSUMPTION_UNITS = {
     "km/l": ("fuel", lambda v: 1 / v),
     "mpg (us)": ("fuel", lambda v: 3.785411784 / (v * MILE_KM)),
     "mpg (imp)": ("fuel", lambda v: 4.54609 / (v * MILE_KM)),
+    "kg/100km": ("gas", lambda v: v / 100),
+    "km/kg": ("gas", lambda v: 1 / v),
+    "mi/kg": ("gas", lambda v: 1 / (v * MILE_KM)),
 }
 _PER_KM_TO_UNIT = {
     "kwh/100km": lambda a: a * 100,
@@ -113,7 +116,12 @@ _PER_KM_TO_UNIT = {
     "km/l": lambda a: 1 / a,
     "mpg (us)": lambda a: 3.785411784 / a / MILE_KM,
     "mpg (imp)": lambda a: 4.54609 / a / MILE_KM,
+    "kg/100km": lambda a: a * 100,
+    "km/kg": lambda a: 1 / a,
+    "mi/kg": lambda a: 1 / a / MILE_KM,
 }
+# Consumption units that count distance in miles; the trip computer's average speed is then in mph
+_MILE_CONSUMPTION_UNITS = {"mi/kwh", "kwh/100mi", "wh/mi", "mpg (us)", "mpg (imp)", "mi/kg"}
 _SPEED_UNITS = {"km/h": 1.0, "kmh": 1.0, "mph": MILE_KM, "mi/h": MILE_KM}
 _ENERGY_UNITS = {"wh": 0.001, "kwh": 1.0, "mwh": 1000.0}
 NOT_CONVERTIBLE = object()
@@ -140,10 +148,22 @@ def convert_consumption(value: float, from_unit, to_unit):
     return round(_PER_KM_TO_UNIT[target](per_km(value)), 2)
 
 
-def convert_speed(value: float, from_unit, distance_unit):
-    """A trip computer average speed in the vehicle's distance unit per hour."""
+def speed_unit(consumption_unit, distance_unit) -> str | None:
+    """The unit Spritmonitor shows a vehicle's trip computer average speed in.
+
+    It follows the distance in the trip computer's consumption unit (mph for mi/kWh or MPG, km/h
+    for kWh/100km or l/100km), which can differ from the vehicle's own distance unit. Only
+    without a consumption unit does the vehicle's distance unit decide.
+    """
+    consumption = _unit(consumption_unit)
+    if consumption:
+        return "mph" if consumption in _MILE_CONSUMPTION_UNITS else "km/h"
+    return {"km": "km/h", "mi": "mph"}.get(_unit(distance_unit))
+
+
+def convert_speed(value: float, from_unit, target):
+    """A trip computer average speed in the given unit ("km/h" or "mph")."""
     source = _unit(from_unit)
-    target = {"km": "km/h", "mi": "mph"}.get(_unit(distance_unit))
     if not source or not target:
         return value
     if source not in _SPEED_UNITS:

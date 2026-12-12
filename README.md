@@ -190,7 +190,7 @@ What the Spritmonitor app asks for when you add a charge can be filled in too. E
 | **Note** | Fixed text on every entry, e.g. `Home charge (HA)`. |
 | **Tyres** / **Driving style** / **Roads** | A fixed choice, or an entity whose state says it (e.g. `Winter`, `Eco`, `motorway, city`). The entity wins when its state can be read. |
 | **A/C** / **Park heating** / **Trailer** | An entity each. Ticked if it was on at any time since the previous charge, e.g. the car's climate control or a template binary sensor. |
-| **Trip computer** (consumption, quantity, average speed) | Entities from the car, read when the charge starts. Spritmonitor stores them in the vehicle's trip computer unit, so they're converted to it (e.g. mi/kWh to kWh/100 km, km/h to mph). A value in a unit that can't be converted, such as l/100 km for an electric trip computer, isn't sent. |
+| **Trip computer** (consumption, quantity, average speed) | Entities from the car, read when the charge starts. Spritmonitor stores them in the vehicle's trip computer unit, so they're converted to it (e.g. mi/kWh to kWh/100 km). The average speed goes in km/h or mph to match the trip computer's unit (mph for mi/kWh or MPG), which can differ from the vehicle's distance unit. A value in a unit that can't be converted, such as l/100 km for an electric trip computer, isn't sent. |
 
 Charges measured by the wallbox are sent as AC charges, with the charging time and the average power.
 

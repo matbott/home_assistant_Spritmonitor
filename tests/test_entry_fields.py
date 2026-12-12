@@ -10,6 +10,7 @@ from custom_components.spritmonitor.entry_fields import (
     convert_consumption,
     convert_quantity,
     convert_speed,
+    speed_unit,
     is_on,
     map_driving_style,
     map_streets,
@@ -130,12 +131,30 @@ def test_consumption_units(value, unit, vehicle_unit, expected):
     assert convert_consumption(value, unit, vehicle_unit) == expected
 
 
-@pytest.mark.parametrize(("value", "unit", "distance", "expected"), [
-    (48.3, "km/h", "mi", 30.0), (30.0, "mph", "km", 48.3), (50.0, "km/h", "km", 50.0),
-    (50.0, None, "mi", 50.0), (50.0, "m/s", "km", NOT_CONVERTIBLE),
+@pytest.mark.parametrize(("value", "unit", "target", "expected"), [
+    (48.3, "km/h", "mph", 30.0), (30.0, "mph", "km/h", 48.3), (50.0, "km/h", "km/h", 50.0),
+    (50.0, None, "mph", 50.0), (50.0, "km/h", None, 50.0), (50.0, "m/s", "km/h", NOT_CONVERTIBLE),
 ])
-def test_speed_units(value, unit, distance, expected):
-    assert convert_speed(value, unit, distance) == expected
+def test_speed_units(value, unit, target, expected):
+    assert convert_speed(value, unit, target) == expected
+
+
+@pytest.mark.parametrize(("consumption", "distance", "expected"), [
+    # Review of #43: the speed follows the trip computer's consumption unit, not the vehicle's
+    ("mi/kWh", "km", "mph"), ("MPG (US)", "km", "mph"), ("MPG (Imp)", "km", "mph"), ("mi/kg", "km", "mph"),
+    ("kWh/100km", "mi", "km/h"), ("km/kWh", "mi", "km/h"), ("l/100km", "mi", "km/h"), ("km/l", "mi", "km/h"),
+    ("kg/100km", "mi", "km/h"), ("km/kg", "mi", "km/h"),
+    # Only without a consumption unit does the vehicle's distance unit decide
+    ("", "mi", "mph"), (None, "km", "km/h"), (None, None, None),
+])
+def test_speed_unit_follows_the_trip_computer(consumption, distance, expected):
+    assert speed_unit(consumption, distance) == expected
+
+
+def test_gas_consumption_units():
+    assert convert_consumption(5.0, "kg/100km", "km/kg") == 20.0
+    assert convert_consumption(20.0, "km/kg", "mi/kg") == 12.43
+    assert convert_consumption(5.0, "kg/100km", "kWh/100km") is NOT_CONVERTIBLE
 
 
 def test_quantity_units():

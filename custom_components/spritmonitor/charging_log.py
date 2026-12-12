@@ -35,6 +35,7 @@ from .entry_fields import (
     convert_consumption,
     convert_quantity,
     convert_speed,
+    speed_unit,
     is_on,
     map_driving_style,
     map_streets,
@@ -646,7 +647,7 @@ class ChargingLog:
             if field == "bc_consumption":
                 value = convert_consumption(value, unit, vehicle_unit)
             elif field == "bc_speed":
-                value = convert_speed(value, unit, distance_unit)
+                value = convert_speed(value, unit, speed_unit(vehicle_unit, distance_unit))
             else:
                 value = convert_quantity(value, unit)
             if value is NOT_CONVERTIBLE:

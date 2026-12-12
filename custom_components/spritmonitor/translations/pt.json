@@ -174,7 +174,7 @@
           "trailer_entity": "O mesmo, para um reboque.",
           "bc_consumption_entity": "Lido quando o carregamento começa. Convertido para a unidade do computador de bordo do veículo no Spritmonitor quando possível (p. ex. mi/kWh para kWh/100 km); caso contrário, não é enviado.",
           "bc_quantity_entity": "Lido quando o carregamento começa, em kWh (ou litros para combustível).",
-          "bc_speed_entity": "Lido quando o carregamento começa. Convertido para km/h ou mph, conforme a unidade de distância do veículo no Spritmonitor."
+          "bc_speed_entity": "Lido quando o carregamento começa. Convertido para km/h ou mph, como o computador de bordo do veículo o mostra no Spritmonitor (mph para mi/kWh ou MPG)."
         }
       },
       "place": {

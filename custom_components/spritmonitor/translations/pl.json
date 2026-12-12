@@ -174,7 +174,7 @@
             "trailer_entity": "To samo dla przyczepy.",
             "bc_consumption_entity": "Odczytywane na początku ładowania. W miarę możliwości przeliczane na jednostkę komputera pokładowego pojazdu w Spritmonitor (np. mi/kWh na kWh/100 km); w przeciwnym razie nie jest wysyłane.",
             "bc_quantity_entity": "Odczytywane na początku ładowania, w kWh (lub litrach dla paliwa).",
-            "bc_speed_entity": "Odczytywane na początku ładowania. Przeliczane na km/h lub mph, zgodnie z jednostką odległości pojazdu w Spritmonitor."
+            "bc_speed_entity": "Odczytywane na początku ładowania. Przeliczane na km/h lub mph, tak jak pokazuje je komputer pokładowy pojazdu w Spritmonitor (mph dla mi/kWh lub MPG)."
           }
         },
         "place": {

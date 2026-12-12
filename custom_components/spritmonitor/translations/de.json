@@ -168,7 +168,7 @@
           "trailer_entity": "Ebenso, für einen Anhänger.",
           "bc_consumption_entity": "Wird beim Start des Ladevorgangs gelesen. Wenn möglich in die Bordcomputer-Einheit des Fahrzeugs in Spritmonitor umgerechnet (z. B. mi/kWh in kWh/100 km), sonst nicht gesendet.",
           "bc_quantity_entity": "Wird beim Start des Ladevorgangs gelesen, in kWh (bei Kraftstoff in Litern).",
-          "bc_speed_entity": "Wird beim Start des Ladevorgangs gelesen. In km/h oder mph umgerechnet, passend zur Streckeneinheit des Fahrzeugs in Spritmonitor."
+          "bc_speed_entity": "Wird beim Start des Ladevorgangs gelesen. In km/h oder mph umgerechnet, wie der Bordcomputer des Fahrzeugs in Spritmonitor sie anzeigt (mph bei mi/kWh oder MPG)."
         }
       },
       "place": {

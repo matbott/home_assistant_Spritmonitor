@@ -168,7 +168,7 @@
           "trailer_entity": "Igual, para un remolque.",
           "bc_consumption_entity": "Se lee cuando empieza la carga. Se convierte a la unidad del ordenador de a bordo del vehículo en Spritmonitor cuando es posible (p. ej., mi/kWh a kWh/100 km); si no, no se envía.",
           "bc_quantity_entity": "Se lee cuando empieza la carga, en kWh (o litros para combustible).",
-          "bc_speed_entity": "Se lee cuando empieza la carga. Se convierte a km/h o mph, según la unidad de distancia del vehículo en Spritmonitor."
+          "bc_speed_entity": "Se lee cuando empieza la carga. Se convierte a km/h o mph, como lo muestra el ordenador de a bordo del vehículo en Spritmonitor (mph con mi/kWh o MPG)."
         }
       },
       "place": {

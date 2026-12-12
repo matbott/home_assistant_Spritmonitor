@@ -143,8 +143,8 @@ async def test_extras_used_since_the_last_charge(hass, aioclient_mock, freezer):
 
 
 async def test_trip_computer_converted_to_the_vehicles_units(hass, aioclient_mock, freezer):
-    """Spritmonitor stores these as given, so a sensor in mi/kWh and mph is converted to the
-    vehicle's kWh/100 km and, for a vehicle in miles, kept in mph."""
+    """Spritmonitor stores these as given. The vehicle counts miles, but its trip computer is in
+    kWh/100 km, so the speed goes in km/h like the trip computer, not mph."""
     hass.states.async_set("sensor.mg_efficiency", "3.5", {"unit_of_measurement": "mi/kWh"})
     hass.states.async_set("sensor.mg_speed", "48.3", {"unit_of_measurement": "km/h"})
     hass.states.async_set("sensor.mg_used", "4200", {"unit_of_measurement": "Wh"})
@@ -154,7 +154,7 @@ async def test_trip_computer_converted_to_the_vehicles_units(hass, aioclient_moc
     }, vehicle={**EV, "bcconsumptionunit": "kWh/100km", "tripunit": "mi"}, tank_fuelings=[
         {"odometer": 6_000, "fuelsortid": 19, "tankid": 1}])
     assert params["bc_consumption"] == 17.75
-    assert params["bc_speed"] == 30.0
+    assert params["bc_speed"] == 48.3
     assert params["bc_quantity"] == 4.2
 
 
@@ -300,3 +300,11 @@ async def test_home_tariff_not_applied_to_a_public_charge(hass, aioclient_mock, 
 async def test_country_spritmonitor_does_not_know_is_not_sent(hass, aioclient_mock, freezer):
     params = await sent(hass, aioclient_mock, freezer, {"home_station": "Ohme", "home_country": "JP"})
     assert "country" not in params
+
+
+async def test_trip_computer_speed_in_mph_for_a_mi_per_kwh_trip_computer(hass, aioclient_mock, freezer):
+    """Review of #43: a vehicle that counts km but has a trip computer in mi/kWh gets mph."""
+    hass.states.async_set("sensor.mg_speed", "48.3", {"unit_of_measurement": "km/h"})
+    params = await sent(hass, aioclient_mock, freezer, {"bc_speed_entity": "sensor.mg_speed"},
+                        vehicle={**EV, "bcconsumptionunit": "mi/kWh", "tripunit": "km"})
+    assert params["bc_speed"] == 30.0
