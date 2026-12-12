@@ -5,6 +5,7 @@ import pytest
 
 from custom_components.spritmonitor.charging import ChargeTracker
 from custom_components.spritmonitor.entry_fields import (
+    COUNTRY_IDS,
     NOT_CONVERTIBLE,
     convert_consumption,
     convert_quantity,
@@ -141,3 +142,9 @@ def test_quantity_units():
     assert convert_quantity(4200, "Wh") == 4.2
     assert convert_quantity(4.2, "kWh") == 4.2
     assert convert_quantity(6.0, "L") == 6.0
+
+
+def test_country_ids_match_spritmonitor():
+    """API 1.2.1: 43 ids, 1 = D (Germany) to 43 = AUS, each once."""
+    assert sorted(COUNTRY_IDS.values()) == list(range(1, 44))
+    assert (COUNTRY_IDS["DE"], COUNTRY_IDS["GB"], COUNTRY_IDS["AU"]) == (1, 12, 43)

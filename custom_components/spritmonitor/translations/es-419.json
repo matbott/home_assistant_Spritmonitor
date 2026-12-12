@@ -185,7 +185,7 @@
           "location_tracker": "El rastreador del auto (o una persona). Decide si una carga fue en casa.",
           "home_station": "P. ej., tu cargador o tu compañía eléctrica, que aparece como empresa de carga.",
           "home_location": "P. ej., Casa.",
-          "home_country": "Como lo escribe Spritmonitor, p. ej., D para Alemania.",
+          "home_country": "El país de tu cargador de casa. Solo aparecen los países que Spritmonitor conoce.",
           "send_position": "Envía a Spritmonitor la posición de la carga (la ubicación del auto o, en casa, la de tu casa). Desactivado de forma predeterminada."
         }
       },

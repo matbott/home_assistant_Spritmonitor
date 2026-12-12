@@ -185,7 +185,7 @@
           "location_tracker": "The car's device tracker (or a person). Decides whether a charge was at home.",
           "home_station": "E.g. your wallbox or energy supplier, shown as the charging company.",
           "home_location": "E.g. Home.",
-          "home_country": "As Spritmonitor writes it, e.g. D for Germany.",
+          "home_country": "The country of your home charger. Only countries Spritmonitor knows are listed.",
           "send_position": "Sends the charging position (the car's location, or your home's when at home) to Spritmonitor. Off by default."
         }
       },

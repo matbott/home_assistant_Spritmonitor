@@ -191,7 +191,7 @@
             "location_tracker": "Lokalizator samochodu (lub osoba). Decyduje, czy ładowanie było w domu.",
             "home_station": "Np. Twoja ładowarka lub dostawca energii, pokazywane jako firma ładująca.",
             "home_location": "Np. Dom.",
-            "home_country": "Tak, jak zapisuje go Spritmonitor, np. D dla Niemiec.",
+            "home_country": "Kraj Twojej domowej ładowarki. Wyświetlane są tylko kraje znane Spritmonitor.",
             "send_position": "Wysyła do Spritmonitor pozycję ładowania (lokalizację samochodu, a w domu – Twojego domu). Domyślnie wyłączone."
           }
         },

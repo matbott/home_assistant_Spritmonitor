@@ -157,3 +157,53 @@ def convert_quantity(value: float, from_unit):
     if source in _ENERGY_UNITS:
         return round(value * _ENERGY_UNITS[source], 2)
     return value
+
+
+# --- countries ---------------------------------------------------------------------------------
+# Spritmonitor's numeric country ids (API 1.2.1+), by ISO 3166 code, so Home Assistant's country
+# picker can show the names in the user's language. The comment is the code fuelings.json returns.
+COUNTRY_IDS = {
+    "DE": 1,  # D
+    "AT": 2,  # A
+    "CH": 3,  # CH
+    "FR": 4,  # F
+    "BE": 5,  # B
+    "CA": 6,  # CDN
+    "CZ": 7,  # CZ
+    "DK": 8,  # DK
+    "ES": 9,  # E
+    "FI": 10,  # FIN
+    "LI": 11,  # FL
+    "GB": 12,  # GB
+    "GR": 13,  # GR
+    "HU": 14,  # H
+    "IT": 15,  # I
+    "IE": 16,  # IRL
+    "IS": 17,  # IS
+    "LU": 18,  # L
+    "LT": 19,  # LT
+    "LV": 20,  # LV
+    "MT": 21,  # M
+    "MA": 22,  # MA
+    "MC": 23,  # MC
+    "NO": 24,  # N
+    "NL": 25,  # NL
+    "PT": 26,  # P
+    "PL": 27,  # PL
+    "RO": 28,  # RO
+    "RU": 29,  # RUS
+    "SE": 30,  # S
+    "SK": 31,  # SK
+    "SI": 32,  # SLO
+    "HR": 33,  # HR
+    "UA": 34,  # UA
+    "AD": 35,  # AND
+    "BA": 36,  # BiH
+    "RS": 37,  # SRB
+    "EE": 38,  # EST
+    "BG": 39,  # BG
+    "US": 40,  # USA
+    "TR": 41,  # TR
+    "AR": 42,  # RA
+    "AU": 43,  # AUS
+}

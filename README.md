@@ -195,7 +195,7 @@ What the Spritmonitor app asks for when you add a charge can be filled in too. E
 Charges measured by the wallbox are sent as AC charges, with the charging time and the average power.
 
 ### Charging place
-- **Car location**: the car's device tracker (or a person). A charge at home gets your **company**, **location** and **country** for home (e.g. `Ohme`, `Home`, `GB`). A charge in another zone gets the zone's name as its location. Without a tracker, charges your wallbox measured count as home.
+- **Car location**: the car's device tracker (or a person). A charge at home gets your **company**, **location** and **country** for home (e.g. `Ohme`, `Home`, United Kingdom). The country is picked from the countries Spritmonitor knows, starting from Home Assistant's own. A charge in another zone gets the zone's name as its location. Without a tracker, charges your wallbox measured count as home.
 - **Send the position** (off by default): sends the charging position, i.e. the car's location, or your home's coordinates at home.
 
 The place is taken when the charge starts, so it's still right after the car has driven off.

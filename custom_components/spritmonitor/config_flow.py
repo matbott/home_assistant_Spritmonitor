@@ -64,7 +64,7 @@ from .const import (
     CONF_PRICE_ENTITY,
     CONF_COST_ENTITY,
 )
-from .entry_fields import DRIVING_STYLES, STREETS, TIRES
+from .entry_fields import COUNTRY_IDS, DRIVING_STYLES, STREETS, TIRES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -254,7 +254,10 @@ PLACE_SCHEMA = vol.Schema({
     vol.Optional(CONF_LOCATION_TRACKER): _entity(["device_tracker", "person"]),
     vol.Optional(CONF_HOME_STATION): _TEXT,
     vol.Optional(CONF_HOME_LOCATION): _TEXT,
-    vol.Optional(CONF_HOME_COUNTRY): _TEXT,
+    # The countries Spritmonitor knows, named in the user's language by Home Assistant
+    vol.Optional(CONF_HOME_COUNTRY): selector.CountrySelector(
+        selector.CountrySelectorConfig(countries=list(COUNTRY_IDS))
+    ),
     vol.Required(CONF_SEND_POSITION, default=False): selector.BooleanSelector(),
 })
 
@@ -318,8 +321,12 @@ class SpritmonitorOptionsFlow(config_entries.OptionsFlowWithReload):
             keys = {str(key) for key in schema.schema}
             options = {key: value for key, value in self.config_entry.options.items() if key not in keys}
             return self.async_create_entry(data={**options, **user_input})
+        suggested = dict(user_input or self.config_entry.options)
+        if page == "place" and CONF_HOME_COUNTRY not in suggested and self.hass.config.country in COUNTRY_IDS:
+            # Start from Home Assistant's own country
+            suggested[CONF_HOME_COUNTRY] = self.hass.config.country
         return self.async_show_form(
             step_id=page,
-            data_schema=self.add_suggested_values_to_schema(schema, user_input or self.config_entry.options),
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
             errors=errors,
         )

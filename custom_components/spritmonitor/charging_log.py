@@ -30,6 +30,7 @@ from homeassistant.util.unit_conversion import DistanceConverter, EnergyConverte
 
 from .charging import SOURCE_WALLBOX, ChargeTracker, ClosedCharge
 from .entry_fields import (
+    COUNTRY_IDS,
     NOT_CONVERTIBLE,
     convert_consumption,
     convert_quantity,
@@ -613,10 +614,12 @@ class ChargingLog:
         # Without a location tracker, a charge the wallbox measured is a charge at home
         at_home = zone == "home" if zone is not None else record["source"] == SOURCE_WALLBOX
         if at_home:
-            for key, field in ((CONF_HOME_STATION, "stationname"), (CONF_HOME_LOCATION, "location"),
-                               (CONF_HOME_COUNTRY, "country")):
+            for key, field in ((CONF_HOME_STATION, "stationname"), (CONF_HOME_LOCATION, "location")):
                 if value := (options.get(key) or "").strip():
                     params[field] = value
+            # Spritmonitor wants its numeric country id; a letter code would be ignored
+            if (country := COUNTRY_IDS.get(options.get(CONF_HOME_COUNTRY) or "")) is not None:
+                params["country"] = country
         elif zone and zone != "not_home":
             params["location"] = zone
         if options.get(CONF_SEND_POSITION):

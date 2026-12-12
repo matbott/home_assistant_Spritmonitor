@@ -185,7 +185,7 @@
           "location_tracker": "Der Device-Tracker des Autos (oder eine Person). Entscheidet, ob ein Ladevorgang zu Hause war.",
           "home_station": "Z. B. deine Wallbox oder dein Stromanbieter, als Ladeanbieter angezeigt.",
           "home_location": "Z. B. Zuhause.",
-          "home_country": "So, wie Spritmonitor es schreibt, z. B. D für Deutschland.",
+          "home_country": "Das Land deiner Wallbox zu Hause. Es werden nur Länder angezeigt, die Spritmonitor kennt.",
           "send_position": "Sendet die Ladeposition (den Standort des Autos, zu Hause den deines Zuhauses) an Spritmonitor. Standardmäßig aus."
         }
       },

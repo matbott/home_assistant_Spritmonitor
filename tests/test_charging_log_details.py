@@ -72,8 +72,12 @@ async def test_cost_page_checks_what_the_choice_needs(hass, aioclient_mock):
 
 async def test_place_page(hass, aioclient_mock):
     mock_ev_api(aioclient_mock)
+    hass.config.country = "GB"
     entry = await setup_ev(hass, options={**OPTIONS})
     result = await open_page(hass, entry, "place")
+    # Home Assistant's own country is suggested
+    [country] = [key for key in result["data_schema"].schema if key == "home_country"]
+    assert country.description == {"suggested_value": "GB"}
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
         "location_tracker": TRACKER, "home_station": "Ohme", "home_location": "Home", "send_position": False,
     })
@@ -194,7 +198,8 @@ async def test_home_details_at_home(hass, aioclient_mock, freezer):
     params = await sent(hass, aioclient_mock, freezer, {
         "location_tracker": TRACKER, "home_station": "Ohme", "home_location": "Home", "home_country": "GB",
     })
-    assert (params["stationname"], params["location"], params["country"]) == ("Ohme", "Home", "GB")
+    # Spritmonitor's numeric id for GB; a letter code would be ignored
+    assert (params["stationname"], params["location"], params["country"]) == ("Ohme", "Home", 12)
     assert "position" not in params  # off unless chosen
 
 
@@ -290,3 +295,8 @@ async def test_home_tariff_not_applied_to_a_public_charge(hass, aioclient_mock, 
     assert params["charge_info"] == "source_vehicle"
     assert "price" not in params
     assert "charging_duration" not in params
+
+
+async def test_country_spritmonitor_does_not_know_is_not_sent(hass, aioclient_mock, freezer):
+    params = await sent(hass, aioclient_mock, freezer, {"home_station": "Ohme", "home_country": "JP"})
+    assert "country" not in params
