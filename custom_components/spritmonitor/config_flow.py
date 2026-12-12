@@ -199,6 +199,9 @@ class SpritmonitorOptionsFlow(config_entries.OptionsFlowWithReload):
                     errors[CONF_ODOMETER] = "odometer_required"
                 if not (user_input.get(CONF_ENERGY_METER) or user_input.get(CONF_VEHICLE_ENERGY)):
                     errors["base"] = "energy_required"
+                elif not user_input.get(CONF_ENERGY_METER) and not user_input.get(CONF_BATTERY_LEVEL):
+                    # Without a meter, the battery level is what shows the car is charging
+                    errors[CONF_BATTERY_LEVEL] = "battery_required"
             if not errors:
                 return self.async_create_entry(data=user_input)
 

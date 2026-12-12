@@ -28,7 +28,7 @@
   },
   "entity": {
     "sensor": {
-      "charging_log": { "name": "Ladeprotokoll", "state": { "idle": "Bereit", "charge_open": "Ladevorgang offen", "retrying": "Wartet auf erneuten Versuch" } },
+      "charging_log": { "name": "Ladeprotokoll", "state": { "idle": "Bereit", "charge_open": "Ladevorgang offen", "retrying": "Senden wird wiederholt" } },
       "brand_model": { "name": "Marke und Modell" },
       "license_plate": { "name": "Kennzeichen" },
       "total_distance": { "name": "Gesamtdistanz" },
@@ -114,15 +114,15 @@
           "vehicle_energy": "Energie des letzten Ladevorgangs (Auto)",
           "odometer": "Kilometerstand",
           "battery_level": "Akkustand",
-          "plug": "Eingesteckt",
-          "min_kwh": "Mindestgröße eines Ladevorgangs"
+          "plug": "Ladekabel eingesteckt",
+          "min_kwh": "Mindestenergie pro Ladevorgang"
         },
         "data_description": {
           "charging_log": "Aus: Es wird nichts protokolliert. Nur protokollieren: Jeder Ladevorgang erscheint mit den Daten, die gesendet würden, im Sensor „Ladeprotokoll“, gesendet wird aber nichts. Senden: Ladevorgänge werden an Spritmonitor gesendet.",
           "energy_meter": "Ein Gesamtenergiezähler (kWh) der Wallbox oder ein Zähler, der nur dieses Auto misst. Wird für Ladevorgänge zu Hause verwendet.",
-          "vehicle_energy": "Optional. Der Wert des Autos für die Energie seines letzten Ladevorgangs. Wird verwendet, wenn die Wallbox den Ladevorgang nicht gemessen hat (z. B. öffentliches Laden). Wähle keinen Sensor, der ihn aus Akkustand × Kapazität schätzt.",
+          "vehicle_energy": "Optional. Die vom Auto gemeldete Energie seines letzten Ladevorgangs. Wird verwendet, wenn die Wallbox den Ladevorgang nicht gemessen hat (z. B. öffentliches Laden). Wähle keinen Sensor, der sie aus Akkustand × Kapazität schätzt.",
           "odometer": "Erforderlich. Der Kilometerstand des Autos: Ein Ladevorgang ist beendet, wenn er sich ändert.",
-          "battery_level": "Empfohlen. Erkennt Ladevorgänge und speichert den Akkustand nach dem Laden (voll ab 99 %).",
+          "battery_level": "Erkennt Ladevorgänge und speichert den Akkustand nach dem Laden (voll ab 99 %). Empfohlen; ohne Wallbox oder Zähler erforderlich.",
           "plug": "Optional. Wenn gesetzt, zählt Laden nur, während dieses Auto eingesteckt ist, z. B. wenn ein anderes Auto die Wallbox mitbenutzt.",
           "min_kwh": "Kleinere Ladevorgänge werden nicht gesendet."
         }
@@ -130,7 +130,8 @@
     },
     "error": {
       "odometer_required": "Wähle den Kilometerstand des Autos.",
-      "energy_required": "Wähle eine Wallbox oder einen Energiezähler oder die Energie des letzten Ladevorgangs des Autos."
+      "energy_required": "Wähle eine Wallbox, einen Energiezähler oder den Sensor des Autos für die Energie des letzten Ladevorgangs.",
+      "battery_required": "Wähle auch den Akkustand: Ohne Wallbox oder Zähler erkennt das Ladeprotokoll daran, dass das Auto lädt."
     }
   },
   "issues": {
@@ -141,6 +142,10 @@
     "charging_log_rejected": {
       "title": "Spritmonitor hat einen Ladevorgang von {name} abgelehnt",
       "description": "Der Ladevorgang vom {date} wurde nicht gespeichert: {reason}. Trage ihn bei Bedarf von Hand in Spritmonitor ein. Diese Meldung verschwindet, sobald ein Ladevorgang gesendet wurde."
+    },
+    "charging_log_unsent": {
+      "title": "Ladevorgänge von {name} warten auf das Senden",
+      "description": "Noch nicht gesendete Ladevorgänge: {count}. Das Ladeprotokoll wurde von „An Spritmonitor senden“ umgestellt, bevor sie gesendet wurden. Sie bleiben erhalten: Stelle es wieder auf „An Spritmonitor senden“, um sie zu senden."
     }
   }
 }

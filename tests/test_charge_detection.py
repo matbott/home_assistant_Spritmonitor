@@ -247,3 +247,123 @@ def test_unknown_odometer_at_start_is_filled_in():
     assert car.open.odometer == 2_000
     [charge] = car.update_odometer(2_030, at(200))
     assert charge.odometer == 2_000
+
+
+# --- the car's own per-charge figure (review of #42) -------------------------------------------
+
+
+def test_car_figure_sessions_are_added_up_after_a_re_plug():
+    """Issue #38's interrupted charge with only the car's figure: 8.5 kWh, unplug, re-plug,
+    1.8 kWh. The figure covers one session each time, so the entry must be 10.3 kWh."""
+    car = parked_car(has_plug=True)
+    car.update_vehicle_energy(30.0, at(-60))
+    car.update_plug(True, at(0))
+    car.update_battery(60, at(50))
+    car.update_vehicle_energy(8.5, at(60))
+    car.update_plug(False, at(70))
+    car.update_plug(True, at(165))  # 1 h 45 min later, same odometer
+    car.update_battery(64, at(175))
+    car.update_vehicle_energy(1.8, at(180))
+    [charge] = drive_off(car)
+    assert (charge.source, charge.energy_kwh) == (SOURCE_VEHICLE, 10.3)
+
+
+def test_car_figure_sessions_are_added_up_when_the_figure_drops():
+    """Without a plug sensor, a drop in the figure marks the new session."""
+    car = parked_car()
+    car.update_vehicle_energy(30.0, at(-60))
+    car.update_battery(80, at(50))
+    car.update_vehicle_energy(36.6, at(60))
+    car.update_vehicle_energy(0.7, at(85))
+    [charge] = drive_off(car)
+    assert charge.energy_kwh == 37.3
+
+
+def test_car_figure_rising_during_one_session_is_not_added_up():
+    car = parked_car(has_plug=True)
+    car.update_vehicle_energy(30.0, at(-60))
+    car.update_plug(True, at(0))
+    car.update_battery(45, at(10))
+    for minutes, kwh in ((20, 2.0), (40, 5.0), (60, 8.5)):
+        car.update_vehicle_energy(kwh, at(minutes))
+    [charge] = drive_off(car)
+    assert charge.energy_kwh == 8.5
+
+
+def test_car_figure_reported_just_before_the_battery_rise_counts():
+    """A car that wakes once after a public charge reports both values together, in any order."""
+    car = parked_car()
+    car.update_vehicle_energy(30.1, at(-60))
+    car.update_vehicle_energy(41.2, at(60))
+    car.update_battery(80, at(61))
+    [charge] = drive_off(car)
+    assert (charge.source, charge.energy_kwh) == (SOURCE_VEHICLE, 41.2)
+
+
+def test_late_car_figure_does_not_open_a_charge_at_the_next_stop():
+    """Review of #42: the charge at 10,000 closes before the car's figure arrives. The figure
+    then turns up while the car is parked at 10,015, and must not become a charge there."""
+    car = parked_car()
+    car.update_vehicle_energy(12.0, at(-60))
+    car.update_battery(80, at(60))
+    [skipped] = drive_off(car, distance=15, minutes=120)
+    assert (skipped.skip_reason, skipped.odometer) == (SKIP_NO_ENERGY, 10_000)
+
+    car.update_vehicle_energy(30.0, at(180))  # late, parked at 10,015
+    assert car.open is None
+    assert drive_off(car, minutes=600) == []
+
+
+def test_old_car_figure_change_is_not_used_by_a_later_charge():
+    car = parked_car()
+    car.update_vehicle_energy(12.0, at(-60))
+    car.update_vehicle_energy(30.0, at(0))
+    car.update_battery(60, at(60))  # an hour later: not the same charge
+    [charge] = drive_off(car)
+    assert charge.skip_reason == SKIP_NO_ENERGY
+
+
+def test_car_figure_survives_a_restart_mid_charge():
+    car = parked_car(has_plug=True)
+    car.update_vehicle_energy(30.0, at(-60))
+    car.update_plug(True, at(0))
+    car.update_battery(60, at(50))
+    car.update_vehicle_energy(8.5, at(60))
+    car.update_plug(False, at(70))
+    car.update_plug(True, at(165))
+    restarted = ChargeTracker.from_dict(car.to_dict(), seed="entry", min_kwh=0.5, has_plug=True)
+    restarted.update_vehicle_energy(1.8, at(180))
+    [charge] = drive_off(restarted)
+    assert charge.energy_kwh == 10.3
+
+
+def test_re_plug_starts_a_new_car_figure_session_even_if_it_is_bigger():
+    car = parked_car(has_plug=True)
+    car.update_vehicle_energy(30.0, at(-60))
+    car.update_plug(True, at(0))
+    car.update_battery(60, at(50))
+    car.update_vehicle_energy(8.5, at(60))
+    car.update_plug(False, at(70))
+    car.update_plug(True, at(165))
+    car.update_vehicle_energy(9.0, at(300))
+    [charge] = drive_off(car)
+    assert charge.energy_kwh == 17.5
+
+
+def test_next_charge_after_a_drive_is_counted():
+    """A meter only reports when it changes. Its last reading from before the drive is still the
+    right starting point for the next charge, as long as it was watched during the drive."""
+    car = parked_car(meter=100.0)
+    car.update_meter(110.0, at(60))
+    [first] = drive_off(car, minutes=120)
+    car.update_meter(118.0, at(600))  # first reading since before the drive
+    [second] = drive_off(car, minutes=900)
+    assert (first.energy_kwh, second.energy_kwh) == (10.0, 8.0)
+
+
+def test_meter_unavailable_during_a_drive_is_not_trusted():
+    car = parked_car(meter=100.0)
+    car.update_meter(None, at(60))  # unavailable while the car drives
+    drive_off(car, minutes=120)
+    car.update_meter(130.0, at(600))
+    assert car.open is None

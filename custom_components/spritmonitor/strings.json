@@ -122,7 +122,7 @@
           "energy_meter": "A total energy (kWh) counter of the wallbox, or a meter that measures only this car. Used for charges at home.",
           "vehicle_energy": "Optional. The car's own figure for the energy of its last charge, used when the wallbox didn't measure the charge (e.g. public charging). Don't pick a sensor that estimates it from battery level × capacity.",
           "odometer": "Required. The car's odometer: a charge is finished when it moves.",
-          "battery_level": "Recommended. Detects charges and records the battery level after charging (full from 99%).",
+          "battery_level": "Detects charges and records the battery level after charging (full from 99%). Recommended; required without a wallbox or meter.",
           "plug": "Optional. If set, charging only counts while this car is plugged in, e.g. when another car shares the wallbox.",
           "min_kwh": "Smaller charges are not sent."
         }
@@ -130,7 +130,8 @@
     },
     "error": {
       "odometer_required": "Pick the car's odometer.",
-      "energy_required": "Pick a wallbox or energy meter, or the car's energy of the last charge."
+      "energy_required": "Pick a wallbox or energy meter, or the car's energy of the last charge.",
+      "battery_required": "Pick the battery level as well: without a wallbox or meter, it's what shows the car is charging."
     }
   },
   "issues": {
@@ -141,6 +142,10 @@
     "charging_log_rejected": {
       "title": "Spritmonitor rejected a charge of {name}",
       "description": "The charge of {date} was not stored: {reason}. Add it in Spritmonitor by hand if needed. This message goes away once a charge has been sent."
+    },
+    "charging_log_unsent": {
+      "title": "Charges of {name} are waiting to be sent",
+      "description": "Unsent charges: {count}. The charging log was switched away from \"Send to Spritmonitor\" before they were sent. They are kept: switch it back to \"Send to Spritmonitor\" to send them."
     }
   }
 }

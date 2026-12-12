@@ -79,6 +79,9 @@ STATUSES = [STATUS_IDLE, STATUS_CHARGE_OPEN, STATUS_RETRYING]
 
 ISSUE_FAILING = "charging_log_failing"
 ISSUE_REJECTED = "charging_log_rejected"
+ISSUE_UNSENT = "charging_log_unsent"
+# Finished charges kept on the sensor (newest first), so a skipped one doesn't hide the others
+RECENT_CHARGES = 10
 
 
 def signal_update(entry_id: str) -> str:
@@ -124,13 +127,16 @@ class ChargingLog:
         self.min_kwh = float(options.get(CONF_MIN_KWH, DEFAULT_MIN_KWH))
         self.tracker: ChargeTracker | None = None
         self.pending: list[dict] = []
-        self.last_charge: dict | None = None
+        self.recent: list[dict] = []
         self.failures = 0
         self._store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.charging_log.{entry.entry_id}")
         self._lock = asyncio.Lock()
         self._unsub: list[CALLBACK_TYPE] = []
         self._cancel_retry: CALLBACK_TYPE | None = None
         self._odometer_unit: str | None = None
+        # Set when Spritmonitor refuses the token: nothing is sent until re-authentication
+        # reloads the vehicle, so a bad token doesn't mean one refused request per charge
+        self._token_refused = False
         # Until the odometer has been read, other readings wait, so they can't be counted
         # against an out-of-date position (e.g. the car integration starts after this one).
         self._held: list[tuple[str, object, datetime]] | None = []
@@ -139,8 +145,23 @@ class ChargingLog:
 
     @staticmethod
     async def async_remove_store(hass: HomeAssistant, entry_id: str) -> None:
-        """Forget the stored state, e.g. when the log is turned off or the vehicle removed."""
+        """Forget the stored state and any repair issues when the vehicle is removed."""
         await Store(hass, STORAGE_VERSION, f"{DOMAIN}.charging_log.{entry_id}").async_remove()
+        for issue in (ISSUE_FAILING, ISSUE_REJECTED, ISSUE_UNSENT):
+            ir.async_delete_issue(hass, DOMAIN, f"{issue}_{entry_id}")
+
+    @staticmethod
+    async def async_turned_off(hass: HomeAssistant, entry) -> None:
+        """The log is off: keep unsent charges (and say so), but start detection afresh later."""
+        store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.charging_log.{entry.entry_id}")
+        stored = await store.async_load()
+        if not stored:
+            return
+        if stored.get("tracker"):
+            # Charges while the log is off are not logged once it's back on
+            stored["tracker"] = None
+            await store.async_save(stored)
+        _report_unsent(hass, entry, stored.get("pending") or [], sending=False)
 
     async def async_start(self) -> None:
         stored = await self._store.async_load() or {}
@@ -151,15 +172,11 @@ class ChargingLog:
             min_kwh=self.min_kwh,
             has_plug=CONF_PLUG in self.entities,
         )
-        self.last_charge = stored.get("last_charge")
+        self.recent = stored.get("recent", [])
         self.failures = stored.get("failures", 0)
+        # Unsent charges are never dropped: outside "send" they wait, with a repair issue
         self.pending = stored.get("pending", [])
-        if self.pending and self.mode != CHARGING_LOG_SEND:
-            _LOGGER.warning(
-                "Charging log for %s is not sending, so %s unsent charge(s) were dropped",
-                self.entry.title, len(self.pending),
-            )
-            self.pending = []
+        _report_unsent(self.hass, self.entry, self.pending, sending=self.mode == CHARGING_LOG_SEND)
 
         now = dt_util.utcnow()
         for key in ENTITY_KEYS:
@@ -171,7 +188,7 @@ class ChargingLog:
                 async_track_state_change_event(self.hass, list(self.entities.values()), self._handle_event)
             )
         self._save()
-        if self.pending:
+        if self.pending and self.mode == CHARGING_LOG_SEND:
             self.entry.async_create_background_task(
                 self.hass, self.async_send_pending(), f"{DOMAIN} charging log send"
             )
@@ -188,8 +205,12 @@ class ChargingLog:
     # --- status for the sensor ---------------------------------------------------------------
 
     @property
+    def last_charge(self) -> dict | None:
+        return self.recent[0] if self.recent else None
+
+    @property
     def status(self) -> str:
-        if self.pending:
+        if self.pending and self.mode == CHARGING_LOG_SEND:
             return STATUS_RETRYING
         if self.tracker and self.tracker.open:
             return STATUS_CHARGE_OPEN
@@ -208,6 +229,7 @@ class ChargingLog:
             } if charge else None,
             "unsent_charges": len(self.pending),
             "last_charge": self.last_charge,
+            "recent_charges": self.recent,
         }
 
     # --- readings ---------------------------------------------------------------------------
@@ -308,7 +330,8 @@ class ChargingLog:
 
     @callback
     def _finish(self, record: dict) -> None:
-        self.last_charge = record
+        self.recent.insert(0, record)
+        del self.recent[RECENT_CHARGES:]
         self.hass.bus.async_fire(
             EVENT_CHARGE_LOGGED,
             {"entry_id": self.entry.entry_id, "vehicle_id": self.entry.data[CONF_VEHICLE_ID], **record},
@@ -321,6 +344,9 @@ class ChargingLog:
     async def async_send_pending(self) -> None:
         """Send unsent charges, oldest first, until one fails."""
         async with self._lock:
+            if self._token_refused:
+                self._notify()
+                return
             if self._cancel_retry:
                 self._cancel_retry()
                 self._cancel_retry = None
@@ -333,6 +359,7 @@ class ChargingLog:
                     break
                 if outcome == "auth":
                     # The re-authentication flow reloads the vehicle, which sends again
+                    self._token_refused = True
                     break
                 self.pending.pop(0)
             self._save()
@@ -424,7 +451,10 @@ class ChargingLog:
             "charge_info": f"source_{record['source']}",
             "clientid": record["clientid"],
         }
-        if record.get("battery_level") is not None:
+        if record["full"]:
+            # Spritmonitor stores a full entry with a level below 100 % as partial
+            params["percent"] = 100
+        elif record.get("battery_level") is not None:
             params["percent"] = round(record["battery_level"])
         return tank_id, params
 
@@ -485,18 +515,14 @@ class ChargingLog:
         return f"{issue}_{self.entry.entry_id}"
 
     def _create_issue(self, issue: str, **placeholders) -> None:
-        ir.async_create_issue(
-            self.hass, DOMAIN, self._issue_id(issue),
-            is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key=issue,
-            translation_placeholders={"name": self.entry.title, **placeholders},
-        )
+        _create_issue(self.hass, self.entry, issue, **placeholders)
 
     def _data(self) -> dict:
         return {
             "entities": self.entities,
             "tracker": self.tracker.to_dict() if self.tracker else None,
             "pending": self.pending,
-            "last_charge": self.last_charge,
+            "recent": self.recent,
             "failures": self.failures,
         }
 
@@ -507,6 +533,26 @@ class ChargingLog:
     @callback
     def _notify(self) -> None:
         async_dispatcher_send(self.hass, signal_update(self.entry.entry_id))
+
+
+def _create_issue(hass: HomeAssistant, entry, issue: str, **placeholders) -> None:
+    ir.async_create_issue(
+        hass, DOMAIN, f"{issue}_{entry.entry_id}",
+        is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key=issue,
+        translation_placeholders={"name": entry.title, **placeholders},
+    )
+
+
+def _report_unsent(hass: HomeAssistant, entry, pending: list, *, sending: bool) -> None:
+    """Show a repair issue while unsent charges wait because the log isn't sending."""
+    if pending and not sending:
+        _LOGGER.warning(
+            "Charging log for %s is not sending: %s unsent charge(s) are kept until it is",
+            entry.title, len(pending),
+        )
+        _create_issue(hass, entry, ISSUE_UNSENT, count=str(len(pending)))
+    else:
+        ir.async_delete_issue(hass, DOMAIN, f"{ISSUE_UNSENT}_{entry.entry_id}")
 
 
 class _BuildError(Exception):

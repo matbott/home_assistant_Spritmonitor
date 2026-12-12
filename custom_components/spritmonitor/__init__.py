@@ -256,7 +256,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry)
         entry.async_on_unload(charging_log.async_stop)
         entry.runtime_data.charging_log = charging_log
     else:
-        await ChargingLog.async_remove_store(hass, entry.entry_id)
+        await ChargingLog.async_turned_off(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

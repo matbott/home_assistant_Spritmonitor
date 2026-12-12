@@ -158,28 +158,30 @@ Go to **Settings > Devices & services > Spritmonitor**, choose your vehicle's **
 | **Wallbox or energy meter** | A total energy (kWh) counter of your wallbox, or a meter that measures **only this car**. Used for charges at home. |
 | **Car's energy of the last charge** | Optional. The car's own figure for its last charge, used when the wallbox didn't measure the charge (e.g. public charging). |
 | **Odometer** | Required. The car's odometer. |
-| **Battery level** | Recommended. Detects charges and records the battery level after charging. |
+| **Battery level** | Recommended, and required if you don't pick a wallbox or meter. Detects charges and records the battery level after charging. |
 | **Plugged in** | Optional. A plug sensor of this car (`binary_sensor`). If set, charging only counts while this car is plugged in. |
 | **Minimum charge** | Charges smaller than this are not sent (default 0.5 kWh). |
 
 You need the odometer and at least one energy source. Start with **Log only**: every charge then shows up on the new **Charging log** sensor with exactly what would have been sent, and nothing is sent. Once you're happy with it, switch to **Send to Spritmonitor**.
 
 ### How charges are detected
-- A charge starts when the meter moves, the battery level rises or the car's per-charge figure changes while the car stands still.
+- A charge starts when the meter moves or the battery level rises while the car stands still. The car's per-charge figure counts while a charge is open, or if it changed just before one started (cars often report both at once). A figure that arrives late, after the car has driven off, is ignored rather than opening a charge at the next stop.
 - A charge is sent **when the car drives off** (the odometer moves). A charge that pauses and resumes, an unplug and re-plug, or a top-up a few hours later all become **one entry** as long as the car hasn't moved.
-- **Energy is measured, never estimated.** The wallbox or meter's increase is used; if it didn't move, the car's own per-charge figure. Without either, nothing is sent. Battery level × capacity is never used.
-- The entry is full at 99% or more, otherwise partial with the battery level after charging. The trip is worked out from the previous entry on the electricity tank in Spritmonitor, so charges you add by hand are taken into account.
+- **Energy is measured, never estimated.** The wallbox or meter's increase is used; if it didn't move, the car's own per-charge figure. That figure usually covers one session only, so when one entry spans several sessions (the figure drops, or with a plug sensor the car is plugged in again) they are added up. Without either source, nothing is sent. Battery level × capacity is never used.
+- The entry is full at 99% or more (sent to Spritmonitor as 100%), otherwise partial with the battery level after charging. The trip is worked out from the previous entry on the electricity tank in Spritmonitor, so charges you add by hand are taken into account.
 - Readings that can't be right are ignored: `unavailable` sensors, a battery level or odometer of 0, an odometer going backwards and impossible jumps of the meter. Energy metered while the car also drove (for example while Home Assistant was offline) can't be placed in a charge, so it isn't counted rather than being filed as one huge charge.
 - For a plug-in hybrid, charges go to the vehicle's electricity tank.
 
 ### Sending, retries and restarts
 - The open charge and any unsent charges are stored, so a restart doesn't lose them.
 - Each charge is sent with a `clientid`, so a retry can't create a duplicate. Once Spritmonitor has confirmed a charge, it is never sent again: a charge you delete in Spritmonitor stays deleted.
-- If sending fails, it is retried after 5, 15 and 60 minutes, then every hour. After three failures a repair issue appears under **Settings > System > Repairs**. If Spritmonitor refuses the token, you're asked to re-enter it and the charge is sent afterwards.
+- If sending fails, it is retried after 5, 15 and 60 minutes, then every hour. After three failures a repair issue appears under **Settings > System > Repairs**.
+- If Spritmonitor refuses the token, you're asked to re-enter it. Nothing more is sent until then, and the waiting charges are sent afterwards.
 - If Spritmonitor rejects a charge, a repair issue shows its reason; that charge isn't retried.
+- Unsent charges are never dropped. If you switch to **Log only** or **Off** while some are waiting, they are kept and a repair issue says how many; switch back to **Send to Spritmonitor** to send them. Charges made while the log is **Off** are not logged later.
 
 ### The Charging log sensor
-Its state is **Idle**, **Charge open** (a charge has started and will be sent when the car drives off) or **Waiting to retry**. Its attributes show the open charge and the last finished one, with the result (`sent`, `logged_only`, `skipped` or `rejected`), what was sent and Spritmonitor's entry id. Every finished charge also fires a `spritmonitor_charge_logged` event, which you can use for a notification.
+Its state is **Idle**, **Charge open** (a charge has started and will be sent when the car drives off) or **Waiting to retry**. Its attributes show the open charge, the number of unsent charges and the last 10 finished charges (newest first), each with its result (`sent`, `logged_only`, `skipped` or `rejected`), the reason if it wasn't sent, what was sent and Spritmonitor's entry id. A skipped charge (below the minimum, or no measured energy) is listed there too, so nothing disappears without trace. Every finished charge also fires a `spritmonitor_charge_logged` event, which you can use for a notification.
 
 ### ⚠️ Before you turn it on
 - **Use a meter that measures only this car.** A whole-house meter, or a wallbox shared with another car without a plug sensor, would log energy the car didn't get.

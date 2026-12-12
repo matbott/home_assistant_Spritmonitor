@@ -122,7 +122,7 @@
           "energy_meter": "Un contador de energía total (kWh) del cargador, o un medidor que mida solo este auto. Se usa para las cargas en casa.",
           "vehicle_energy": "Opcional. El dato del propio auto con la energía de su última carga, usado cuando el cargador no midió la carga (p. ej., carga pública). No elijas un sensor que la estime a partir del nivel de batería × capacidad.",
           "odometer": "Obligatorio. El odómetro del auto: una carga termina cuando cambia.",
-          "battery_level": "Recomendado. Detecta las cargas y guarda el nivel de batería tras la carga (llena a partir del 99 %).",
+          "battery_level": "Detecta las cargas y guarda el nivel de batería tras la carga (llena a partir del 99 %). Recomendado; obligatorio sin cargador ni medidor.",
           "plug": "Opcional. Si se indica, solo cuenta la carga mientras este auto está enchufado, p. ej., cuando otro auto comparte el cargador.",
           "min_kwh": "Las cargas más pequeñas no se envían."
         }
@@ -130,7 +130,8 @@
     },
     "error": {
       "odometer_required": "Elige el odómetro del auto.",
-      "energy_required": "Elige un cargador o medidor de energía, o la energía de la última carga del auto."
+      "energy_required": "Elige un cargador o medidor de energía, o la energía de la última carga del auto.",
+      "battery_required": "Elige también el nivel de batería: sin cargador ni medidor, es lo que indica que el auto está cargando."
     }
   },
   "issues": {
@@ -141,6 +142,10 @@
     "charging_log_rejected": {
       "title": "Spritmonitor rechazó una carga de {name}",
       "description": "La carga del {date} no se guardó: {reason}. Agrégala a mano en Spritmonitor si hace falta. Este mensaje desaparecerá cuando se haya enviado una carga."
+    },
+    "charging_log_unsent": {
+      "title": "Cargas de {name} pendientes de enviar",
+      "description": "Cargas sin enviar: {count}. El registro de cargas se cambió de «Enviar a Spritmonitor» antes de enviarlas. Se conservan: vuelve a ponerlo en «Enviar a Spritmonitor» para enviarlas."
     }
   }
 }

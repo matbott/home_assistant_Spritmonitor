@@ -211,10 +211,11 @@ async def test_full_charge(hass, aioclient_mock, freezer):
     mock_ev_api(aioclient_mock)
     car_states(hass)
     await setup_ev(hass)
-    await charge(hass, freezer, battery="100")
+    await charge(hass, freezer, battery="99")
     await drive_off(hass, freezer)
     [(_, _, params, _)] = posts(aioclient_mock)
-    assert params["type"] == "full"
+    # Spritmonitor turns "full" with a level below 100 % into a partial entry
+    assert (params["type"], params["percent"]) == ("full", 100)
 
 
 async def test_odometer_converted_to_the_vehicles_unit(hass, aioclient_mock, freezer):
@@ -470,19 +471,84 @@ async def test_log_only_preview_when_spritmonitor_is_unreachable(hass, aioclient
     assert "HTTP 500" in last["reason"]
 
 
-async def test_switching_to_log_only_drops_unsent_charges(hass, aioclient_mock, freezer):
+async def test_unsent_charges_are_kept_when_the_log_stops_sending(hass, aioclient_mock, freezer):
+    """No silent changes: switching away from "send" keeps unsent charges and says so."""
     mock_ev_api(aioclient_mock, post={"status": 500, "text": "down"})
     car_states(hass)
     entry = await setup_ev(hass)
     await charge(hass, freezer)
     await drive_off(hass, freezer)
     assert entry.runtime_data.charging_log.pending
+    issue_id = f"charging_log_unsent_{entry.entry_id}"
 
+    # Log only: kept, not sent, and a repair issue says how many are waiting
     hass.config_entries.async_update_entry(entry, options={**OPTIONS, "charging_log": "log_only"})
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert entry.runtime_data.charging_log.pending == []
+    assert len(entry.runtime_data.charging_log.pending) == 1
+    assert log_sensor(hass).attributes["unsent_charges"] == 1
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id).translation_placeholders["count"] == "1"
+
+    # Off: still kept, still reported
+    hass.config_entries.async_update_entry(entry, options={**OPTIONS, "charging_log": "off"})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+
+    # Back to send: it goes out and the issue clears
+    aioclient_mock.clear_requests()
+    mock_ev_api(aioclient_mock)
+    hass.config_entries.async_update_entry(entry, options=OPTIONS)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
     assert len(posts(aioclient_mock)) == 1
+    assert entry.runtime_data.charging_log.pending == []
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_charges_while_the_log_was_off_are_not_logged_later(hass, aioclient_mock, freezer):
+    mock_ev_api(aioclient_mock)
+    car_states(hass)
+    entry = await setup_ev(hass)
+    hass.config_entries.async_update_entry(entry, options={**OPTIONS, "charging_log": "off"})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    hass.states.async_set(METER, "530.0", {"unit_of_measurement": "kWh"})  # charged while off
+    hass.config_entries.async_update_entry(entry, options=OPTIONS)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await drive_off(hass, freezer)
+    assert posts(aioclient_mock) == []
+
+
+async def test_skipped_charges_stay_visible(hass, aioclient_mock, freezer):
+    """A charge that isn't sent is recorded, and doesn't push the previous ones out of sight."""
+    mock_ev_api(aioclient_mock)
+    car_states(hass)
+    events = []
+    hass.bus.async_listen(EVENT_CHARGE_LOGGED, events.append)
+    await setup_ev(hass)
+    await charge(hass, freezer)
+    await drive_off(hass, freezer)
+    await charge(hass, freezer, kwh=0.3, start_meter=510.0, battery="80")
+    await drive_off(hass, freezer, odometer="10050")
+
+    recent = log_sensor(hass).attributes["recent_charges"]
+    assert [(c["result"], c.get("reason")) for c in recent] == [("skipped", "below_minimum"), ("sent", None)]
+    assert log_sensor(hass).attributes["last_charge"] == recent[0]
+    assert [e.data["result"] for e in events] == ["sent", "skipped"]
+
+
+async def test_battery_level_needed_without_a_meter(hass, aioclient_mock):
+    mock_ev_api(aioclient_mock)
+    entry = await setup_ev(hass, options={})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {
+        "charging_log": "send", "odometer": ODOMETER, "vehicle_energy": "sensor.car_last_charge_energy",
+        "min_kwh": 0.5,
+    })
+    assert result["errors"] == {"battery_level": "battery_required"}
 
 
 async def test_refused_token_while_reading_asks_for_a_new_one(hass, aioclient_mock, freezer):
