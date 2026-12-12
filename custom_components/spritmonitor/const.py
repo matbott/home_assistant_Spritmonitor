@@ -1,6 +1,8 @@
 # Contenido para: const.py
 
 """Constants for the Spritmonitor integration."""
+import re
+
 import voluptuous as vol
 import homeassistant.helpers.config_validation as cv
 
@@ -61,6 +63,22 @@ VEHICLE_TYPE_PHEV = "phev"
 
 # Service constants
 SERVICE_ADD_FUELING = "add_fueling"
+def _clientid(value):
+    """An optional id the caller generates for the entry, so a retry can't store it twice.
+
+    Spritmonitor wants exactly 32 hexadecimal digits (e.g. an MD5 hash) and silently ignores
+    anything else, so a wrong value is rejected here instead. An empty value means none.
+    """
+    if value is None:
+        return None
+    value = cv.string(value).strip()
+    if not value:
+        return None
+    if not re.fullmatch(r"[0-9a-fA-F]{32}", value):
+        raise vol.Invalid("clientid must be exactly 32 hexadecimal digits, for example an MD5 hash")
+    return value
+
+
 SERVICE_ADD_FUELING_SCHEMA = vol.Schema(
     {
         vol.Required("vehicle_device"): cv.string,
@@ -95,5 +113,6 @@ SERVICE_ADD_FUELING_SCHEMA = vol.Schema(
         vol.Optional("attributes_ac"): vol.Any(bool, None),
         vol.Optional("attributes_heating"): vol.Any(bool, None),
         vol.Optional("attributes_trailer"): vol.Any(bool, None),
+        vol.Optional("clientid"): _clientid,
     }
 )
