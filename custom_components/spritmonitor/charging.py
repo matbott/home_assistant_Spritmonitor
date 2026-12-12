@@ -46,6 +46,8 @@ FULL_BATTERY_LEVEL = 99
 NO_ENERGY_REPORT_RISE = 3
 # A change of the car's per-charge figure counts for a charge that opens within this time
 VEHICLE_FIGURE_WINDOW = timedelta(minutes=15)
+# Meter readings further apart than this don't count as charging time in between
+CHARGING_GAP = timedelta(minutes=60)
 
 SOURCE_WALLBOX = "wallbox"
 SOURCE_VEHICLE = "vehicle"
@@ -89,6 +91,14 @@ class OpenCharge:
     # The session's figure arrived just before the charge opened, so it may belong to an
     # earlier charge: a figure reported during the charge replaces it instead of adding to it
     vehicle_session_provisional: bool = False
+    # Cost of the metered energy at the price per kWh of the moment, and how much of it was priced
+    priced_cost: float = 0.0
+    priced_kwh: float = 0.0
+    # Increase of a cost sensor (e.g. the charger's session cost) during the charge
+    metered_cost: float = 0.0
+    # Time the meter was moving, in minutes, and the energy metered in that time
+    charging_minutes: float = 0.0
+    timed_kwh: float = 0.0
 
     @property
     def vehicle_energy_kwh(self) -> float | None:
@@ -123,6 +133,12 @@ class ClosedCharge:
     battery_start: float | None
     battery_end: float | None
     skip_reason: str | None = None
+    # Cost at the price per kWh of the moment (wallbox charges only), and from a cost sensor
+    priced_cost: float | None = None
+    metered_cost: float | None = None
+    # Minutes the wallbox was charging and its average power in kW (wallbox charges only)
+    charging_minutes: int | None = None
+    charging_power: float | None = None
 
     @property
     def is_full(self) -> bool:
@@ -146,6 +162,10 @@ class ChargeTracker:
     # Whether the meter reading is live (watched since start-up), rather than stored from before a
     # restart. Only a live meter that didn't change while the car drove is still a valid baseline.
     meter_live: bool = False
+    # Price per kWh right now, and a cost sensor that counts up while charging
+    price: float | None = None
+    cost_meter: float | None = None
+    cost_meter_odometer: float | None = None
     # A change of the car's figure seen while no charge was open: (previous value, time, odometer)
     vehicle_change: tuple[float, datetime, float | None] | None = None
     open: OpenCharge | None = None
@@ -162,6 +182,9 @@ class ChargeTracker:
             "battery": self.battery,
             "plugged": self.plugged,
             "vehicle_energy": self.vehicle_energy,
+            "price": self.price,
+            "cost_meter": self.cost_meter,
+            "cost_meter_odometer": self.cost_meter_odometer,
             "vehicle_change": [
                 self.vehicle_change[0], _iso(self.vehicle_change[1]), self.vehicle_change[2]
             ] if self.vehicle_change else None,
@@ -180,6 +203,9 @@ class ChargeTracker:
         tracker.battery = data.get("battery")
         tracker.plugged = data.get("plugged") if has_plug else None
         tracker.vehicle_energy = data.get("vehicle_energy")
+        tracker.price = data.get("price")
+        tracker.cost_meter = data.get("cost_meter")
+        tracker.cost_meter_odometer = data.get("cost_meter_odometer")
         if change := data.get("vehicle_change"):
             tracker.vehicle_change = (change[0], _dt(change[1]), change[2])
         if data.get("open"):
@@ -280,6 +306,33 @@ class ChargeTracker:
         charge = self.open or self._open(now)
         charge.energy_kwh = round(charge.energy_kwh + delta, 3)
         charge.last_activity = now
+        if self.price is not None:
+            charge.priced_cost += delta * self.price
+            charge.priced_kwh += delta
+        if previous_time is not None and now - previous_time <= CHARGING_GAP:
+            charge.charging_minutes += (now - previous_time).total_seconds() / 60
+            charge.timed_kwh += delta
+        return []
+
+    def update_price(self, value: float | None, now: datetime) -> list[ClosedCharge]:
+        """The price per kWh right now (e.g. a tariff sensor); applies to energy metered from now on."""
+        if value is not None and value >= 0:
+            self.price = value
+        return []
+
+    def update_cost_meter(self, value: float | None, now: datetime) -> list[ClosedCharge]:
+        """A cost sensor that counts up while charging (a session cost, or a running total)."""
+        if value is None or value < 0:
+            return []
+        previous, previous_odometer = self.cost_meter, self.cost_meter_odometer
+        self.cost_meter, self.cost_meter_odometer = value, self.odometer
+        if previous is None or self.open is None:
+            return []
+        delta = value - previous
+        if delta < 0:
+            delta = value  # a new session started from zero
+        if delta > 0 and not self._moved_since(previous_odometer):
+            self.open.metered_cost = round(self.open.metered_cost + delta, 2)
         return []
 
     # --- internals --------------------------------------------------------------------------
@@ -345,6 +398,17 @@ class ChargeTracker:
         elif energy < self.min_kwh:
             skip = SKIP_BELOW_MINIMUM
 
+        wallbox = source == SOURCE_WALLBOX
+        # The first reading of each session has no known start, so the power comes from the
+        # energy metered between readings, and the duration from the power
+        power = minutes = None
+        if wallbox and charge.charging_minutes > 0 and energy:
+            power = charge.timed_kwh / (charge.charging_minutes / 60)
+            if 0 < power <= MAX_CHARGING_POWER_KW:
+                minutes = round(energy / power * 60)
+                power = round(power, 1)
+            else:
+                power = None
         self._closed.append(
             ClosedCharge(
                 clientid=charge.clientid,
@@ -356,6 +420,12 @@ class ChargeTracker:
                 battery_start=charge.battery_start,
                 battery_end=charge.battery_end,
                 skip_reason=skip,
+                # Energy that came in before a price was known is costed at the average price
+                priced_cost=round(charge.priced_cost / charge.priced_kwh * energy, 2)
+                if wallbox and charge.priced_kwh > 0 else None,
+                metered_cost=charge.metered_cost or None,
+                charging_minutes=minutes or None,
+                charging_power=power,
             )
         )
 

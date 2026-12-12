@@ -98,6 +98,15 @@ async def drive_off(hass, freezer, odometer="10025"):
     await hass.async_block_till_done()
 
 
+async def open_page(hass, entry, page):
+    """Open one page of the vehicle's options through the menu."""
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": page})
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == page
+    return result
+
+
 def log_sensor(hass):
     entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"spritmonitor_{VEHICLE_ID}_charging_log")
     assert entity_id, "charging log sensor was not created"
@@ -117,8 +126,7 @@ async def test_options_flow_turns_the_log_on(hass, aioclient_mock):
     entry = await setup_ev(hass, options={})
     assert entry.runtime_data.charging_log is None
 
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.FORM
+    result = await open_page(hass, entry, "charging_log")
 
     # Turning it on needs the odometer and an energy source
     result = await hass.config_entries.options.async_configure(
@@ -139,7 +147,7 @@ async def test_options_flow_turns_the_log_on(hass, aioclient_mock):
 async def test_off_needs_nothing(hass, aioclient_mock):
     mock_ev_api(aioclient_mock)
     entry = await setup_ev(hass, options={})
-    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await open_page(hass, entry, "charging_log")
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"charging_log": "off", "min_kwh": 0.5})
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
@@ -184,7 +192,7 @@ async def test_charge_is_sent_once_the_car_drives_off(hass, aioclient_mock, free
     assert params["percent"] == 80
     assert params["fuelsortid"] == 24  # same fuel sort as the previous charge
     assert params["quantityunitid"] == 5
-    assert params["charge_info"] == "source_wallbox"
+    assert params["charge_info"] == "ac,source_wallbox"
     assert re.fullmatch(r"[0-9a-f]{32}", params["clientid"])
     assert params["date"] == dt_util.as_local(dt_util.utcnow() - timedelta(hours=10)).strftime("%d.%m.%Y")
 
@@ -543,7 +551,7 @@ async def test_skipped_charges_stay_visible(hass, aioclient_mock, freezer):
 async def test_battery_level_needed_without_a_meter(hass, aioclient_mock):
     mock_ev_api(aioclient_mock)
     entry = await setup_ev(hass, options={})
-    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await open_page(hass, entry, "charging_log")
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
         "charging_log": "send", "odometer": ODOMETER, "vehicle_energy": "sensor.car_last_charge_energy",
         "min_kwh": 0.5,
