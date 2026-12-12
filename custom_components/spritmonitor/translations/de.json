@@ -96,7 +96,7 @@
   "selector": {
     "charging_log_mode": { "options": { "off": "Aus", "log_only": "Nur protokollieren (nicht senden)", "send": "An Spritmonitor senden" } },
     "tires": { "options": { "none": "Nicht festgelegt", "summertires": "Sommerreifen", "wintertires": "Winterreifen", "allyeartires": "Ganzjahresreifen" } },
-    "driving_style": { "options": { "none": "Nicht festgelegt", "slow": "Sparsam", "normal": "Normal", "fast": "Zügig" } },
+    "driving_style": { "options": { "none": "Nicht festgelegt", "slow": "Bewusst sparsam", "normal": "Normal", "fast": "Flott" } },
     "streets": { "options": { "autobahn": "Autobahn", "city": "Stadt", "land": "Landstraße" } },
     "cost_mode": { "options": { "none": "Keine Kosten", "fixed": "Fester Preis pro kWh", "price_entity": "Preis pro kWh aus einer Entität", "cost_entity": "Kosten aus einer Entität" } },
     "vehicle_type": {
@@ -155,7 +155,7 @@
           "heating_entity": "Standheizung",
           "trailer_entity": "Anhänger",
           "bc_consumption_entity": "Bordcomputer: Verbrauch",
-          "bc_quantity_entity": "Bordcomputer: Menge",
+          "bc_quantity_entity": "Bordcomputer: Absoluter Verbrauch",
           "bc_speed_entity": "Bordcomputer: Durchschnittsgeschwindigkeit"
         },
         "data_description": {
@@ -166,9 +166,9 @@
           "ac_entity": "Wird angehakt, wenn diese Entität seit dem letzten Ladevorgang irgendwann eingeschaltet war (z. B. die Klimatisierung des Autos oder ein Template-Binärsensor).",
           "heating_entity": "Ebenso, für Standheizung oder Vorklimatisierung.",
           "trailer_entity": "Ebenso, für einen Anhänger.",
-          "bc_consumption_entity": "Wird beim Start des Ladevorgangs gelesen.",
-          "bc_quantity_entity": "Wird beim Start des Ladevorgangs gelesen.",
-          "bc_speed_entity": "Wird beim Start des Ladevorgangs gelesen."
+          "bc_consumption_entity": "Wird beim Start des Ladevorgangs gelesen. Wenn möglich in die Bordcomputer-Einheit des Fahrzeugs in Spritmonitor umgerechnet (z. B. mi/kWh in kWh/100 km), sonst nicht gesendet.",
+          "bc_quantity_entity": "Wird beim Start des Ladevorgangs gelesen, in kWh (bei Kraftstoff in Litern).",
+          "bc_speed_entity": "Wird beim Start des Ladevorgangs gelesen. In km/h oder mph umgerechnet, passend zur Streckeneinheit des Fahrzeugs in Spritmonitor."
         }
       },
       "place": {
@@ -191,7 +191,7 @@
       },
       "cost": {
         "title": "Ladekosten",
-        "description": "Der Preis, der mit jedem Ladevorgang gesendet wird, in der Währung deiner bisherigen Ladevorgänge in Spritmonitor (sonst in der Währung von Home Assistant). Ein fester Preis oder ein Preissensor gilt für Ladevorgänge, die deine Wallbox gemessen hat, da es dein Haushaltstarif ist.",
+        "description": "Der Preis, der mit jedem Ladevorgang gesendet wird, in der Währung deiner bisherigen Ladevorgänge in Spritmonitor (sonst in der Währung deines Spritmonitor-Kontos). Ein fester Preis oder ein Preissensor gilt für Ladevorgänge, die deine Wallbox gemessen hat, da es dein Haushaltstarif ist.",
         "data": {
           "cost_mode": "Kosten",
           "price_per_kwh": "Preis pro kWh",

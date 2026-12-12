@@ -172,9 +172,9 @@
             "ac_entity": "Zaznaczane, jeśli ta encja była włączona w dowolnym momencie od poprzedniego ładowania (np. klimatyzacja samochodu lub binarny czujnik szablonu).",
             "heating_entity": "To samo dla ogrzewania postojowego lub klimatyzacji wstępnej.",
             "trailer_entity": "To samo dla przyczepy.",
-            "bc_consumption_entity": "Odczytywane na początku ładowania.",
-            "bc_quantity_entity": "Odczytywane na początku ładowania.",
-            "bc_speed_entity": "Odczytywane na początku ładowania."
+            "bc_consumption_entity": "Odczytywane na początku ładowania. W miarę możliwości przeliczane na jednostkę komputera pokładowego pojazdu w Spritmonitor (np. mi/kWh na kWh/100 km); w przeciwnym razie nie jest wysyłane.",
+            "bc_quantity_entity": "Odczytywane na początku ładowania, w kWh (lub litrach dla paliwa).",
+            "bc_speed_entity": "Odczytywane na początku ładowania. Przeliczane na km/h lub mph, zgodnie z jednostką odległości pojazdu w Spritmonitor."
           }
         },
         "place": {
@@ -197,7 +197,7 @@
         },
         "cost": {
           "title": "Koszt ładowania",
-          "description": "Cena wysyłana z każdym ładowaniem, w walucie Twoich poprzednich ładowań w Spritmonitor (w przeciwnym razie w walucie Home Assistant). Stała cena lub czujnik ceny dotyczy ładowań zmierzonych przez Twoją ładowarkę, bo to Twoja taryfa domowa.",
+          "description": "Cena wysyłana z każdym ładowaniem, w walucie Twoich poprzednich ładowań w Spritmonitor (w przeciwnym razie w walucie Twojego konta Spritmonitor). Stała cena lub czujnik ceny dotyczy ładowań zmierzonych przez Twoją ładowarkę, bo to Twoja taryfa domowa.",
           "data": {
             "cost_mode": "Koszt",
             "price_per_kwh": "Cena za kWh",

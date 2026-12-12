@@ -3,9 +3,8 @@ from datetime import timedelta
 
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.spritmonitor.const import API_CURRENCIES_URL
-
 from .test_charging_log import (
+    EV,
     METER,
     OPTIONS,
     TANK_FUELINGS,
@@ -23,10 +22,10 @@ CLIMATE = "climate.mg_s6"
 TYRES = "input_select.tyres"
 
 
-async def sent(hass, aioclient_mock, freezer, options, tank_fuelings=None, before_charge=None, **charge_args):
+async def sent(hass, aioclient_mock, freezer, options, tank_fuelings=None, before_charge=None, vehicle=None,
+               **charge_args):
     """Set up with these options, charge, drive off, and return what was sent."""
-    mock_ev_api(aioclient_mock, tank_fuelings=tank_fuelings)
-    aioclient_mock.get(API_CURRENCIES_URL, json=[{"id": 0, "name": "EUR"}, {"id": 3, "name": "GBP"}])
+    mock_ev_api(aioclient_mock, tank_fuelings=tank_fuelings, vehicle=vehicle)
     car_states(hass)
     await setup_ev(hass, options={**OPTIONS, **options})
     if before_charge:
@@ -139,6 +138,29 @@ async def test_extras_used_since_the_last_charge(hass, aioclient_mock, freezer):
     assert "attributes" not in posts(aioclient_mock)[1][2]
 
 
+async def test_trip_computer_converted_to_the_vehicles_units(hass, aioclient_mock, freezer):
+    """Spritmonitor stores these as given, so a sensor in mi/kWh and mph is converted to the
+    vehicle's kWh/100 km and, for a vehicle in miles, kept in mph."""
+    hass.states.async_set("sensor.mg_efficiency", "3.5", {"unit_of_measurement": "mi/kWh"})
+    hass.states.async_set("sensor.mg_speed", "48.3", {"unit_of_measurement": "km/h"})
+    hass.states.async_set("sensor.mg_used", "4200", {"unit_of_measurement": "Wh"})
+    params = await sent(hass, aioclient_mock, freezer, {
+        "bc_consumption_entity": "sensor.mg_efficiency", "bc_speed_entity": "sensor.mg_speed",
+        "bc_quantity_entity": "sensor.mg_used",
+    }, vehicle={**EV, "bcconsumptionunit": "kWh/100km", "tripunit": "mi"}, tank_fuelings=[
+        {"odometer": 6_000, "fuelsortid": 19, "tankid": 1}])
+    assert params["bc_consumption"] == 17.75
+    assert params["bc_speed"] == 30.0
+    assert params["bc_quantity"] == 4.2
+
+
+async def test_trip_computer_in_an_unconvertible_unit_is_not_sent(hass, aioclient_mock, freezer):
+    hass.states.async_set("sensor.mg_consumption", "6.1", {"unit_of_measurement": "L/100km"})
+    params = await sent(hass, aioclient_mock, freezer, {"bc_consumption_entity": "sensor.mg_consumption"},
+                        vehicle={**EV, "bcconsumptionunit": "kWh/100km"})
+    assert "bc_consumption" not in params
+
+
 async def test_trip_computer_values(hass, aioclient_mock, freezer):
     hass.states.async_set("sensor.mg_consumption", "17.4")
     hass.states.async_set("sensor.mg_speed", "unavailable")
@@ -208,10 +230,11 @@ async def test_fixed_price(hass, aioclient_mock, freezer):
     assert (params["price"], params["pricetype"], params["currencyid"]) == (0.7, 0, 3)
 
 
-async def test_currency_from_home_assistant_without_earlier_charges(hass, aioclient_mock, freezer):
-    hass.config.currency = "GBP"
+async def test_no_currency_without_earlier_charges(hass, aioclient_mock, freezer):
+    """Spritmonitor then uses the currency of the user's account."""
     params = await sent(hass, aioclient_mock, freezer, {"cost_mode": "fixed", "price_per_kwh": 0.07})
-    assert params["currencyid"] == 3
+    assert params["price"] == 0.7
+    assert "currencyid" not in params
 
 
 async def test_price_from_a_tariff_sensor(hass, aioclient_mock, freezer):
@@ -220,7 +243,6 @@ async def test_price_from_a_tariff_sensor(hass, aioclient_mock, freezer):
     hass.states.async_set(rate, "0.07", {"unit_of_measurement": "GBP/kWh"})
 
     mock_ev_api(aioclient_mock)
-    aioclient_mock.get(API_CURRENCIES_URL, json=[])
     car_states(hass)
     await setup_ev(hass, options={**OPTIONS, "cost_mode": "price_entity", "price_entity_id": rate})
     freezer.tick(timedelta(hours=1))

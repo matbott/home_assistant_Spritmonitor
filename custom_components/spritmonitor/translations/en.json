@@ -166,9 +166,9 @@
           "ac_entity": "Ticked if this entity was on at any time since the previous charge (e.g. the car's climate control or a template binary sensor).",
           "heating_entity": "The same, for park heating or preconditioning.",
           "trailer_entity": "The same, for a trailer.",
-          "bc_consumption_entity": "Read when the charge starts.",
-          "bc_quantity_entity": "Read when the charge starts.",
-          "bc_speed_entity": "Read when the charge starts."
+          "bc_consumption_entity": "Read when the charge starts. Converted to the vehicle's trip computer unit in Spritmonitor where possible (e.g. mi/kWh to kWh/100 km); otherwise it isn't sent.",
+          "bc_quantity_entity": "Read when the charge starts, in kWh (or litres for fuel).",
+          "bc_speed_entity": "Read when the charge starts. Converted to km/h or mph, matching the vehicle's distance unit in Spritmonitor."
         }
       },
       "place": {
@@ -191,7 +191,7 @@
       },
       "cost": {
         "title": "Cost of charging",
-        "description": "The price sent with each charge, in the currency of your previous charges in Spritmonitor (otherwise Home Assistant's currency). A fixed price or a price sensor applies to charges your wallbox measured, as it's your home tariff.",
+        "description": "The price sent with each charge, in the currency of your previous charges in Spritmonitor (otherwise your Spritmonitor account's currency). A fixed price or a price sensor applies to charges your wallbox measured, as it's your home tariff.",
         "data": {
           "cost_mode": "Cost",
           "price_per_kwh": "Price per kWh",

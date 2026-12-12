@@ -29,9 +29,17 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DistanceConverter, EnergyConverter
 
 from .charging import SOURCE_WALLBOX, ChargeTracker, ClosedCharge
-from .entry_fields import is_on, map_driving_style, map_streets, map_tires
+from .entry_fields import (
+    NOT_CONVERTIBLE,
+    convert_consumption,
+    convert_quantity,
+    convert_speed,
+    is_on,
+    map_driving_style,
+    map_streets,
+    map_tires,
+)
 from .const import (
-    API_CURRENCIES_URL,
     API_FUELSORTS_URL,
     API_TANK_FUELINGS_URL_TPL,
     AUTH_ERROR_STATUSES,
@@ -386,6 +394,7 @@ class ChargingLog:
         for key, field in TRIP_COMPUTER_KEYS.items():
             if options.get(key) and (value := _as_float(entity_state(key))) is not None:
                 context[field] = value
+                context[f"{field}_unit"] = self.hass.states.get(options[key]).attributes.get("unit_of_measurement")
 
         tracker_id = options.get(CONF_LOCATION_TRACKER)
         if tracker_id and (state := self.hass.states.get(tracker_id)) is not None:
@@ -577,7 +586,7 @@ class ChargingLog:
         if (price := self._price(record)) is not None:
             params["price"] = price
             params["pricetype"] = 0  # total price
-            if (currency := await self._async_currency_id(previous)) is not None:
+            if (currency := self._currency_id(previous)) is not None:
                 params["currencyid"] = currency
         if record["full"]:
             # Spritmonitor stores a full entry with a level below 100 % as partial
@@ -598,9 +607,7 @@ class ChargingLog:
             params["attributes"] = ",".join(attributes)
         if context.get("streets"):
             params["streets"] = ",".join(context["streets"])
-        for field in TRIP_COMPUTER_KEYS.values():
-            if context.get(field) is not None:
-                params[field] = context[field]
+        self._add_trip_computer(params, context)
 
         zone = context.get("zone")
         # Without a location tracker, a charge the wallbox measured is a charge at home
@@ -623,6 +630,30 @@ class ChargingLog:
             params["charging_duration"] = record["charging_minutes"]
             params["charging_power"] = record["charging_power"]
 
+    def _add_trip_computer(self, params: dict, context: dict) -> None:
+        """Trip computer values, converted to the vehicle's units: Spritmonitor stores them as given."""
+        data = self.coordinator.data or {}
+        vehicle_unit = (data.get("vehicle") or {}).get("bcconsumptionunit")
+        distance_unit = (data.get("units") or {}).get("trip")
+        for field in TRIP_COMPUTER_KEYS.values():
+            value = context.get(field)
+            if value is None:
+                continue
+            unit = context.get(f"{field}_unit")
+            if field == "bc_consumption":
+                value = convert_consumption(value, unit, vehicle_unit)
+            elif field == "bc_speed":
+                value = convert_speed(value, unit, distance_unit)
+            else:
+                value = convert_quantity(value, unit)
+            if value is NOT_CONVERTIBLE:
+                _LOGGER.warning(
+                    "%s of %s is in %s, which can't be converted to the vehicle's unit in Spritmonitor "
+                    "(%s), so it isn't sent", field, self.entry.title, unit, vehicle_unit or distance_unit,
+                )
+                continue
+            params[field] = value
+
     def _price(self, record: dict) -> float | None:
         """The total price of the charge, depending on the cost option."""
         options = self.entry.options
@@ -636,18 +667,12 @@ class ChargingLog:
             return record.get("metered_cost")
         return None
 
-    async def _async_currency_id(self, previous: list[dict]) -> int | None:
-        """The currency of the previous charge, otherwise Home Assistant's currency."""
+    @staticmethod
+    def _currency_id(previous: list[dict]) -> int | None:
+        """The currency of the previous charge. Without one, Spritmonitor uses the account's currency."""
         for fueling in previous:
             if (currency := _as_int(fueling.get("currencyid"))) is not None:
                 return currency
-        try:
-            currencies = await self._async_get(API_CURRENCIES_URL)
-            for currency in currencies if isinstance(currencies, list) else []:
-                if isinstance(currency, dict) and currency.get("name") == self.hass.config.currency:
-                    return _as_int(currency.get("id"))
-        except (aiohttp.ClientError, TimeoutError, _BuildError) as err:
-            _LOGGER.debug("Could not fetch currencies: %s", err)
         return None
 
     def _to_vehicle_unit(self, value: float | None, unit: str | None) -> float | None:

@@ -4,7 +4,16 @@ from datetime import datetime, timedelta
 import pytest
 
 from custom_components.spritmonitor.charging import ChargeTracker
-from custom_components.spritmonitor.entry_fields import is_on, map_driving_style, map_streets, map_tires
+from custom_components.spritmonitor.entry_fields import (
+    NOT_CONVERTIBLE,
+    convert_consumption,
+    convert_quantity,
+    convert_speed,
+    is_on,
+    map_driving_style,
+    map_streets,
+    map_tires,
+)
 
 T0 = datetime(2026, 12, 1, 18, 0)
 
@@ -101,3 +110,34 @@ def test_charging_time_and_power_leave_out_pauses():
     # The first kWh of each session has no known start, so the duration comes from that power.
     assert charge.charging_power == 6.0
     assert charge.charging_minutes == 50
+
+
+@pytest.mark.parametrize(("value", "unit", "vehicle_unit", "expected"), [
+    (17.5, "kWh/100km", "kWh/100km", 17.5),
+    (3.5, "mi/kWh", "kWh/100km", 17.75),
+    (17.75, "kWh/100km", "mi/kWh", 3.5),
+    (160, "Wh/km", "km/kWh", 6.25),
+    (250, "Wh/mi", "kWh/100km", 15.53),
+    (6.25, "km/kWh", "kWh/100km", 16.0),
+    (5.0, "l/100km", "km/l", 20.0),
+    (17.5, None, "kWh/100km", 17.5),  # no sensor unit: as it is
+    (17.5, "kWh/100km", None, 17.5),  # vehicle's unit unknown: as it is
+    (6.1, "l/100km", "kWh/100km", NOT_CONVERTIBLE),  # fuel against electricity
+    (4.0, "furlongs", "kWh/100km", NOT_CONVERTIBLE),
+])
+def test_consumption_units(value, unit, vehicle_unit, expected):
+    assert convert_consumption(value, unit, vehicle_unit) == expected
+
+
+@pytest.mark.parametrize(("value", "unit", "distance", "expected"), [
+    (48.3, "km/h", "mi", 30.0), (30.0, "mph", "km", 48.3), (50.0, "km/h", "km", 50.0),
+    (50.0, None, "mi", 50.0), (50.0, "m/s", "km", NOT_CONVERTIBLE),
+])
+def test_speed_units(value, unit, distance, expected):
+    assert convert_speed(value, unit, distance) == expected
+
+
+def test_quantity_units():
+    assert convert_quantity(4200, "Wh") == 4.2
+    assert convert_quantity(4.2, "kWh") == 4.2
+    assert convert_quantity(6.0, "L") == 6.0

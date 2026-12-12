@@ -172,9 +172,9 @@
           "ac_entity": "Marcado se esta entidade esteve ligada em algum momento desde o carregamento anterior (p. ex. a climatização do carro ou um sensor binário de modelo).",
           "heating_entity": "O mesmo, para aquecimento estacionário ou pré-climatização.",
           "trailer_entity": "O mesmo, para um reboque.",
-          "bc_consumption_entity": "Lido quando o carregamento começa.",
-          "bc_quantity_entity": "Lido quando o carregamento começa.",
-          "bc_speed_entity": "Lido quando o carregamento começa."
+          "bc_consumption_entity": "Lido quando o carregamento começa. Convertido para a unidade do computador de bordo do veículo no Spritmonitor quando possível (p. ex. mi/kWh para kWh/100 km); caso contrário, não é enviado.",
+          "bc_quantity_entity": "Lido quando o carregamento começa, em kWh (ou litros para combustível).",
+          "bc_speed_entity": "Lido quando o carregamento começa. Convertido para km/h ou mph, conforme a unidade de distância do veículo no Spritmonitor."
         }
       },
       "place": {
@@ -197,7 +197,7 @@
       },
       "cost": {
         "title": "Custo do carregamento",
-        "description": "O preço enviado com cada carregamento, na moeda dos seus carregamentos anteriores no Spritmonitor (caso contrário, a moeda do Home Assistant). Um preço fixo ou um sensor de preço aplica-se aos carregamentos medidos pelo seu carregador, porque é a sua tarifa doméstica.",
+        "description": "O preço enviado com cada carregamento, na moeda dos seus carregamentos anteriores no Spritmonitor (caso contrário, a moeda da sua conta Spritmonitor). Um preço fixo ou um sensor de preço aplica-se aos carregamentos medidos pelo seu carregador, porque é a sua tarifa doméstica.",
         "data": {
           "cost_mode": "Custo",
           "price_per_kwh": "Preço por kWh",

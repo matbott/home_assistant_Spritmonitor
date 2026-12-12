@@ -190,7 +190,7 @@ What the Spritmonitor app asks for when you add a charge can be filled in too. E
 | **Note** | Fixed text on every entry, e.g. `Home charge (HA)`. |
 | **Tyres** / **Driving style** / **Roads** | A fixed choice, or an entity whose state says it (e.g. `Winter`, `Eco`, `motorway, city`). The entity wins when its state can be read. |
 | **A/C** / **Park heating** / **Trailer** | An entity each. Ticked if it was on at any time since the previous charge, e.g. the car's climate control or a template binary sensor. |
-| **Trip computer** (consumption, quantity, average speed) | Entities from the car, read when the charge starts. |
+| **Trip computer** (consumption, quantity, average speed) | Entities from the car, read when the charge starts. Spritmonitor stores them in the vehicle's trip computer unit, so they're converted to it (e.g. mi/kWh to kWh/100 km, km/h to mph). A value in a unit that can't be converted, such as l/100 km for an electric trip computer, isn't sent. |
 
 Charges measured by the wallbox are sent as AC charges, with the charging time and the average power.
 
@@ -208,7 +208,7 @@ The place is taken when the charge starts, so it's still right after the car has
 | **Price per kWh from an entity** | Each kWh at the rate when it went in, e.g. from your energy supplier's current-rate sensor. A charge that runs across peak and off-peak hours gets the right total. |
 | **Cost from an entity** | The increase of a cost sensor during the charge, e.g. the charger's session cost. |
 
-The fixed price and the price sensor are your home tariff, so they only apply to charges your wallbox measured, not public charges. The price is sent as a total in the currency of your previous charges in Spritmonitor, otherwise Home Assistant's currency.
+The fixed price and the price sensor are your home tariff, so they only apply to charges your wallbox measured, not public charges. The price is sent as a total in the currency of your previous charges in Spritmonitor, otherwise your Spritmonitor account's currency.
 
 If your tariff changes now and then and there's no sensor for it, create a **Number** helper (Settings > Devices & services > Helpers) for the price per kWh, pick it as the price entity, and update it when your tariff changes.
 

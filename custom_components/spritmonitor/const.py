@@ -112,7 +112,6 @@ CONF_COST_ENTITY = "cost_entity_id"
 # Fired for every charge the charging log finishes (sent, logged only, skipped, rejected)
 EVENT_CHARGE_LOGGED = "spritmonitor_charge_logged"
 API_FUELSORTS_URL = f"{API_BASE_URL}/fuelsorts.json"
-API_CURRENCIES_URL = f"{API_BASE_URL}/currencies.json"
 API_TANK_FUELINGS_URL_TPL = f"{API_BASE_URL}/vehicle/{{vehicle_id}}/tank/{{tank_id}}/fuelings.json"
 # Fuel sort "electricity", used when neither an earlier charge nor fuelsorts.json says otherwise
 DEFAULT_ELECTRICITY_FUELSORT_ID = 19
