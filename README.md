@@ -150,7 +150,7 @@ Fuel and charging entries are matched to the right sensors by the tank types in 
 Electric and plug-in hybrid vehicles can log every charge to Spritmonitor by themselves, without an automation. The log is **off by default** and is turned on per vehicle.
 
 ### Turning it on
-Go to **Settings > Devices & services > Spritmonitor**, choose your vehicle's **Configure** and pick:
+Go to **Settings > Devices & services > Spritmonitor**, choose your vehicle's **Configure**, then **Charging log**, and pick:
 
 | Option | What to pick |
 |---|---|
@@ -163,6 +163,8 @@ Go to **Settings > Devices & services > Spritmonitor**, choose your vehicle's **
 | **Minimum charge** | Charges smaller than this are not sent (default 0.5 kWh). |
 
 You need the odometer and at least one energy source. Start with **Log only**: every charge then shows up on the new **Charging log** sensor with exactly what would have been sent, and nothing is sent. Once you're happy with it, switch to **Send to Spritmonitor**.
+
+The other pages under **Configure** are optional: **Entry details**, **Charging place** and **Cost of charging** (below).
 
 ### How charges are detected
 - A charge starts when the meter moves or the battery level rises while the car stands still. The car's per-charge figure counts while a charge is open, or if it changed just before one started (cars often report both at once). A figure that arrives late, after the car has driven off, is ignored rather than opening a charge at the next stop; if it arrives just before a new charge there, the new charge's own figure replaces it rather than being added to it.
@@ -179,6 +181,36 @@ You need the odometer and at least one energy source. Start with **Log only**: e
 - If Spritmonitor refuses the token, you're asked to re-enter it. Nothing more is sent until then, and the waiting charges are sent afterwards.
 - If Spritmonitor rejects a charge, a repair issue shows its reason; that charge isn't retried.
 - Unsent charges are never dropped. If you switch to **Log only** or **Off** while some are waiting, they are kept and a repair issue says how many; switch back to **Send to Spritmonitor** to send them. Charges made while the log is **Off** are not logged later.
+
+### Entry details
+What the Spritmonitor app asks for when you add a charge can be filled in too. Each detail is either a fixed value or read from an entity when the charge starts, such as a dropdown helper or a template sensor. Leave anything you don't know empty: a wrong fixed value ends up on every charge, all year round.
+
+| Detail | How it's filled in |
+|---|---|
+| **Note** | Fixed text on every entry, e.g. `Home charge (HA)`. |
+| **Tyres** / **Driving style** / **Roads** | A fixed choice, or an entity whose state says it (e.g. `Winter`, `Eco`, `motorway, city`). The entity wins when its state can be read. |
+| **A/C** / **Park heating** / **Trailer** | An entity each. Ticked if it was on at any time since the previous charge, e.g. the car's climate control or a template binary sensor. |
+| **Trip computer** (consumption, quantity, average speed) | Entities from the car, read when the charge starts. |
+
+Charges measured by the wallbox are sent as AC charges, with the charging time and the average power.
+
+### Charging place
+- **Car location**: the car's device tracker (or a person). A charge at home gets your **company**, **location** and **country** for home (e.g. `Ohme`, `Home`, `GB`). A charge in another zone gets the zone's name as its location. Without a tracker, charges your wallbox measured count as home.
+- **Send the position** (off by default): sends the charging position, i.e. the car's location, or your home's coordinates at home.
+
+The place is taken when the charge starts, so it's still right after the car has driven off.
+
+### Cost of charging
+| Cost | What's sent |
+|---|---|
+| **No cost** (default) | No price. |
+| **Fixed price per kWh** | kWh × your home tariff. |
+| **Price per kWh from an entity** | Each kWh at the rate when it went in, e.g. from your energy supplier's current-rate sensor. A charge that runs across peak and off-peak hours gets the right total. |
+| **Cost from an entity** | The increase of a cost sensor during the charge, e.g. the charger's session cost. |
+
+The fixed price and the price sensor are your home tariff, so they only apply to charges your wallbox measured, not public charges. The price is sent as a total in the currency of your previous charges in Spritmonitor, otherwise Home Assistant's currency.
+
+If your tariff changes now and then and there's no sensor for it, create a **Number** helper (Settings > Devices & services > Helpers) for the price per kWh, pick it as the price entity, and update it when your tariff changes.
 
 ### The Charging log sensor
 Its state is **Idle**, **Charge open** (a charge has started and will be sent when the car drives off) or **Waiting to retry**. Its attributes show the open charge, the number of unsent charges and the last 10 finished charges (newest first), each with its result (`sent`, `logged_only`, `skipped` or `rejected`), the reason if it wasn't sent, what was sent and Spritmonitor's entry id. A skipped charge (below the minimum, or no measured energy) is listed there too, so nothing disappears without trace. Every finished charge also fires a `spritmonitor_charge_logged` event, which you can use for a notification.

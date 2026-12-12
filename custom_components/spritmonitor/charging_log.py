@@ -28,8 +28,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DistanceConverter, EnergyConverter
 
-from .charging import ChargeTracker, ClosedCharge
+from .charging import SOURCE_WALLBOX, ChargeTracker, ClosedCharge
+from .entry_fields import is_on, map_driving_style, map_streets, map_tires
 from .const import (
+    API_CURRENCIES_URL,
     API_FUELSORTS_URL,
     API_TANK_FUELINGS_URL_TPL,
     AUTH_ERROR_STATUSES,
@@ -44,6 +46,33 @@ from .const import (
     CONF_VEHICLE_ENERGY,
     CONF_VEHICLE_ID,
     CONF_VEHICLE_TYPE,
+    CONF_AC_ENTITY,
+    CONF_BC_CONSUMPTION,
+    CONF_BC_QUANTITY,
+    CONF_BC_SPEED,
+    CONF_COST_ENTITY,
+    CONF_COST_MODE,
+    CONF_DRIVING_STYLE,
+    CONF_DRIVING_STYLE_ENTITY,
+    CONF_HEATING_ENTITY,
+    CONF_HOME_COUNTRY,
+    CONF_HOME_LOCATION,
+    CONF_HOME_STATION,
+    CONF_LOCATION_TRACKER,
+    CONF_NOTE,
+    CONF_PRICE_ENTITY,
+    CONF_PRICE_PER_KWH,
+    CONF_SEND_POSITION,
+    CONF_STREETS,
+    CONF_STREETS_ENTITY,
+    CONF_TIRES,
+    CONF_TIRES_ENTITY,
+    CONF_TRAILER_ENTITY,
+    COST_COST_ENTITY,
+    COST_FIXED,
+    COST_NONE,
+    COST_PRICE_ENTITY,
+    NOT_SET,
     DEFAULT_ELECTRICITY_FUELSORT_ID,
     DEFAULT_MIN_KWH,
     DOMAIN,
@@ -63,9 +92,19 @@ RETRY_DELAYS_MINUTES = (5, 15, 60)
 # Failed attempts in a row after which a repair issue tells the user
 FAILURES_BEFORE_ISSUE = 3
 
-# Entity keys, in the order their states are read at start-up. The odometer comes first, so
-# energy metered while the car was also driving (e.g. Home Assistant was offline) isn't counted.
-ENTITY_KEYS = (CONF_ODOMETER, CONF_PLUG, CONF_BATTERY_LEVEL, CONF_VEHICLE_ENERGY, CONF_ENERGY_METER)
+# Entities that detect charges, in the order their states are read at start-up. The odometer
+# comes first, so energy metered while the car was also driving (e.g. Home Assistant was
+# offline) isn't counted; the price comes before the meter, so that energy is priced.
+DETECTION_KEYS = (CONF_ODOMETER, CONF_PLUG, CONF_BATTERY_LEVEL, CONF_VEHICLE_ENERGY, CONF_ENERGY_METER)
+ENTITY_KEYS = (
+    CONF_ODOMETER, CONF_PLUG, CONF_BATTERY_LEVEL, CONF_VEHICLE_ENERGY,
+    CONF_PRICE_ENTITY, CONF_COST_ENTITY, CONF_ENERGY_METER,
+)
+# Extras ticked on an entry if their entity was in use since the previous charge
+EXTRA_KEYS = {CONF_AC_ENTITY: "ac", CONF_HEATING_ENTITY: "heating", CONF_TRAILER_ENTITY: "trailer"}
+TRIP_COMPUTER_KEYS = {
+    CONF_BC_CONSUMPTION: "bc_consumption", CONF_BC_QUANTITY: "bc_quantity", CONF_BC_SPEED: "bc_speed",
+}
 
 RESULT_SENT = "sent"
 RESULT_LOGGED_ONLY = "logged_only"
@@ -123,7 +162,18 @@ class ChargingLog:
         self.coordinator = coordinator
         options = entry.options
         self.mode = options.get(CONF_CHARGING_LOG, CHARGING_LOG_OFF)
-        self.entities = {key: options.get(key) for key in ENTITY_KEYS if options.get(key)}
+        cost_mode = options.get(CONF_COST_MODE, COST_NONE)
+        self.entities = {
+            key: options.get(key) for key in ENTITY_KEYS
+            if options.get(key)
+            and (key != CONF_PRICE_ENTITY or cost_mode == COST_PRICE_ENTITY)
+            and (key != CONF_COST_ENTITY or cost_mode == COST_COST_ENTITY)
+        }
+        self.extras = {key: options[key] for key in EXTRA_KEYS if options.get(key)}
+        # Extras in use since the last charge started
+        self.extras_used: set[str] = set()
+        # What was known about each charge when it started (tyres, place, ...), by clientid
+        self.context: dict[str, dict] = {}
         self.min_kwh = float(options.get(CONF_MIN_KWH, DEFAULT_MIN_KWH))
         self.tracker: ChargeTracker | None = None
         self.pending: list[dict] = []
@@ -165,7 +215,8 @@ class ChargingLog:
 
     async def async_start(self) -> None:
         stored = await self._store.async_load() or {}
-        same_setup = stored.get("entities") == self.entities
+        detection = {key: self.entities.get(key) for key in DETECTION_KEYS if self.entities.get(key)}
+        same_setup = stored.get("entities") == detection
         self.tracker = ChargeTracker.from_dict(
             stored.get("tracker") if same_setup else None,
             seed=self.entry.entry_id,
@@ -173,6 +224,8 @@ class ChargingLog:
             has_plug=CONF_PLUG in self.entities,
         )
         self.recent = stored.get("recent", [])
+        self.context = stored.get("context", {}) if same_setup else {}
+        self.extras_used = set(stored.get("extras_used", []))
         self.failures = stored.get("failures", 0)
         # Unsent charges are never dropped: outside "send" they wait, with a repair issue
         self.pending = stored.get("pending", [])
@@ -186,6 +239,12 @@ class ChargingLog:
         if self.entities:
             self._unsub.append(
                 async_track_state_change_event(self.hass, list(self.entities.values()), self._handle_event)
+            )
+        for key, entity_id in self.extras.items():
+            self._extra_state(key, self.hass.states.get(entity_id))
+        if self.extras:
+            self._unsub.append(
+                async_track_state_change_event(self.hass, list(self.extras.values()), self._handle_extra)
             )
         self._save()
         if self.pending and self.mode == CHARGING_LOG_SEND:
@@ -279,8 +338,63 @@ class ChargingLog:
             CONF_BATTERY_LEVEL: self.tracker.update_battery,
             CONF_VEHICLE_ENERGY: self.tracker.update_vehicle_energy,
             CONF_ENERGY_METER: self.tracker.update_meter,
+            CONF_PRICE_ENTITY: self.tracker.update_price,
+            CONF_COST_ENTITY: self.tracker.update_cost_meter,
         }[key]
         self._handle_closed(update(value, now))
+        self._remember_context()
+
+    # --- what is known when a charge starts -----------------------------------------------
+
+    @callback
+    def _handle_extra(self, event: Event[EventStateChangedData]) -> None:
+        for key, entity_id in self.extras.items():
+            if entity_id == event.data["entity_id"]:
+                self._extra_state(key, event.data["new_state"])
+
+    @callback
+    def _extra_state(self, key: str, state) -> None:
+        if state is not None and is_on(state.state):
+            self.extras_used.add(EXTRA_KEYS[key])
+
+    @callback
+    def _remember_context(self) -> None:
+        """When a charge starts, note the details of the drive before it and where the car is."""
+        charge = self.tracker.open
+        if charge is None or charge.clientid in self.context:
+            return
+        self.context[charge.clientid] = self._context_now()
+        # Extras count for the drive before a charge; start afresh for the next one
+        self.extras_used = set()
+
+    def _context_now(self) -> dict:
+        options = self.entry.options
+        context: dict = {}
+
+        def entity_state(key):
+            entity_id = options.get(key)
+            state = self.hass.states.get(entity_id) if entity_id else None
+            return state.state if state is not None else None
+
+        tires = map_tires(entity_state(CONF_TIRES_ENTITY)) if options.get(CONF_TIRES_ENTITY) else None
+        context["tires"] = tires or _set(options.get(CONF_TIRES))
+        style = map_driving_style(entity_state(CONF_DRIVING_STYLE_ENTITY)) if options.get(CONF_DRIVING_STYLE_ENTITY) else None
+        context["driving_style"] = style or _set(options.get(CONF_DRIVING_STYLE))
+        streets = map_streets(entity_state(CONF_STREETS_ENTITY)) if options.get(CONF_STREETS_ENTITY) else []
+        context["streets"] = streets or map_streets(options.get(CONF_STREETS) or [])
+        context["extras"] = [extra for extra in EXTRA_KEYS.values() if extra in self.extras_used]
+        for key, field in TRIP_COMPUTER_KEYS.items():
+            if options.get(key) and (value := _as_float(entity_state(key))) is not None:
+                context[field] = value
+
+        tracker_id = options.get(CONF_LOCATION_TRACKER)
+        if tracker_id and (state := self.hass.states.get(tracker_id)) is not None:
+            if state.state not in ("unavailable", "unknown"):
+                context["zone"] = state.state
+            latitude, longitude = state.attributes.get("latitude"), state.attributes.get("longitude")
+            if latitude is not None and longitude is not None:
+                context["position"] = [latitude, longitude]
+        return context
 
     # --- finished charges ---------------------------------------------------------------------
 
@@ -306,7 +420,15 @@ class ChargingLog:
             self._notify()
 
     def _record(self, charge: ClosedCharge) -> dict:
+        context = self.context.pop(charge.clientid, None)
+        if context is None:
+            context = self._context_now()
         return {
+            "context": context,
+            "priced_cost": charge.priced_cost,
+            "metered_cost": charge.metered_cost,
+            "charging_minutes": charge.charging_minutes,
+            "charging_power": charge.charging_power,
             "clientid": charge.clientid,
             "started": charge.start.isoformat(),
             "ended": charge.end.isoformat(),
@@ -448,15 +570,85 @@ class ChargingLog:
             "type": fueling_type,
             "fuelsortid": await self._async_fuelsort_id(previous),
             "quantityunitid": QUANTITY_UNIT_KWH,
-            "charge_info": f"source_{record['source']}",
+            "charge_info": "ac,source_wallbox" if record["source"] == SOURCE_WALLBOX else f"source_{record['source']}",
             "clientid": record["clientid"],
         }
+        self._add_details(params, record)
+        if (price := self._price(record)) is not None:
+            params["price"] = price
+            params["pricetype"] = 0  # total price
+            if (currency := await self._async_currency_id(previous)) is not None:
+                params["currencyid"] = currency
         if record["full"]:
             # Spritmonitor stores a full entry with a level below 100 % as partial
             params["percent"] = 100
         elif record.get("battery_level") is not None:
             params["percent"] = round(record["battery_level"])
         return tank_id, params
+
+    def _add_details(self, params: dict, record: dict) -> None:
+        """Note, tyres, driving style, roads, extras, place and trip computer."""
+        options = self.entry.options
+        context = record.get("context") or {}
+        if note := (options.get(CONF_NOTE) or "").strip():
+            params["note"] = note
+        attributes = [value for value in (context.get("tires"), context.get("driving_style")) if value]
+        attributes += context.get("extras") or []
+        if attributes:
+            params["attributes"] = ",".join(attributes)
+        if context.get("streets"):
+            params["streets"] = ",".join(context["streets"])
+        for field in TRIP_COMPUTER_KEYS.values():
+            if context.get(field) is not None:
+                params[field] = context[field]
+
+        zone = context.get("zone")
+        # Without a location tracker, a charge the wallbox measured is a charge at home
+        at_home = zone == "home" if zone is not None else record["source"] == SOURCE_WALLBOX
+        if at_home:
+            for key, field in ((CONF_HOME_STATION, "stationname"), (CONF_HOME_LOCATION, "location"),
+                               (CONF_HOME_COUNTRY, "country")):
+                if value := (options.get(key) or "").strip():
+                    params[field] = value
+        elif zone and zone != "not_home":
+            params["location"] = zone
+        if options.get(CONF_SEND_POSITION):
+            position = context.get("position")
+            if position is None and at_home:
+                position = [self.hass.config.latitude, self.hass.config.longitude]
+            if position is not None:
+                params["position"] = f"{float(position[0]):.6f},{float(position[1]):.6f}"
+
+        if record.get("charging_minutes") and record.get("charging_power"):
+            params["charging_duration"] = record["charging_minutes"]
+            params["charging_power"] = record["charging_power"]
+
+    def _price(self, record: dict) -> float | None:
+        """The total price of the charge, depending on the cost option."""
+        options = self.entry.options
+        mode = options.get(CONF_COST_MODE, COST_NONE)
+        wallbox = record["source"] == SOURCE_WALLBOX
+        if mode == COST_FIXED and wallbox and options.get(CONF_PRICE_PER_KWH):
+            return round(record["energy_kwh"] * float(options[CONF_PRICE_PER_KWH]), 2)
+        if mode == COST_PRICE_ENTITY and wallbox:
+            return record.get("priced_cost")
+        if mode == COST_COST_ENTITY:
+            return record.get("metered_cost")
+        return None
+
+    async def _async_currency_id(self, previous: list[dict]) -> int | None:
+        """The currency of the previous charge, otherwise Home Assistant's currency."""
+        for fueling in previous:
+            if (currency := _as_int(fueling.get("currencyid"))) is not None:
+                return currency
+        try:
+            currencies = await self._async_get(API_CURRENCIES_URL)
+            for currency in currencies if isinstance(currencies, list) else []:
+                if isinstance(currency, dict) and currency.get("name") == self.hass.config.currency:
+                    return _as_int(currency.get("id"))
+        except (aiohttp.ClientError, TimeoutError, _BuildError) as err:
+            _LOGGER.debug("Could not fetch currencies: %s", err)
+        return None
 
     def _to_vehicle_unit(self, value: float | None, unit: str | None) -> float | None:
         if value is None:
@@ -518,9 +710,12 @@ class ChargingLog:
         _create_issue(self.hass, self.entry, issue, **placeholders)
 
     def _data(self) -> dict:
+        open_id = self.tracker.open.clientid if self.tracker and self.tracker.open else None
         return {
-            "entities": self.entities,
+            "entities": {key: self.entities.get(key) for key in DETECTION_KEYS if self.entities.get(key)},
             "tracker": self.tracker.to_dict() if self.tracker else None,
+            "context": {key: value for key, value in self.context.items() if key == open_id},
+            "extras_used": sorted(self.extras_used),
             "pending": self.pending,
             "recent": self.recent,
             "failures": self.failures,
@@ -561,6 +756,11 @@ class _BuildError(Exception):
 
 class _AuthError(_BuildError):
     """Spritmonitor refused the token while the charge was being prepared."""
+
+
+def _set(value) -> str | None:
+    """A fixed choice from the options, or None if it's "not set"."""
+    return value if value and value != NOT_SET else None
 
 
 def _as_float(value) -> float | None:

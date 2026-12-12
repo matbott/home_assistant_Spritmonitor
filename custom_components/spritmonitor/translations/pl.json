@@ -101,6 +101,10 @@
     },
     "selector": {
       "charging_log_mode": { "options": { "off": "Wyłączony", "log_only": "Tylko zapisuj (nie wysyłaj)", "send": "Wysyłaj do Spritmonitor" } },
+      "tires": { "options": { "none": "Nie ustawiono", "summertires": "Opony letnie", "wintertires": "Opony zimowe", "allyeartires": "Opony całoroczne" } },
+      "driving_style": { "options": { "none": "Nie ustawiono", "slow": "Spokojny", "normal": "Normalny", "fast": "Dynamiczny" } },
+      "streets": { "options": { "autobahn": "Autostrada", "city": "Miasto", "land": "Drogi pozamiejskie" } },
+      "cost_mode": { "options": { "none": "Bez kosztu", "fixed": "Stała cena za kWh", "price_entity": "Cena za kWh z encji", "cost_entity": "Koszt z encji" } },
       "vehicle_type": {
         "options": {
           "combustion": "Spalinowy",
@@ -112,6 +116,15 @@
     "options": {
       "step": {
         "init": {
+          "title": "Opcje pojazdu",
+          "menu_options": {
+            "charging_log": "Dziennik ładowania",
+            "details": "Szczegóły wpisu (opony, drogi, dodatki…)",
+            "place": "Miejsce ładowania",
+            "cost": "Koszt ładowania"
+          }
+        },
+        "charging_log": {
           "title": "Dziennik ładowania",
           "description": "Automatycznie zapisuj każde ładowanie w Spritmonitor. Ładowanie jest wysyłane, gdy samochód odjedzie, więc wstrzymane lub przerwane ładowanie albo doładowanie na postoju staje się jednym wpisem. Energia jest zawsze mierzona, nigdy szacowana: wybierz ładowarkę (wallbox) lub licznik energii, który mierzy tylko ten samochód, i/lub czujnik samochodu z energią ostatniego ładowania. Nie wysyłaj ładowań dodatkowo własną automatyzacją, bo każde zostanie zapisane dwa razy.",
           "data": {
@@ -132,12 +145,79 @@
             "plug": "Opcjonalnie. Jeśli ustawiony, ładowanie liczy się tylko wtedy, gdy ten samochód jest podłączony, np. gdy inny samochód korzysta z tej samej ładowarki.",
             "min_kwh": "Mniejsze ładowania nie są wysyłane."
           }
+        },
+        "details": {
+          "title": "Szczegóły wpisu",
+          "description": "Co trafia do każdego wpisu ładowania, jak w aplikacji Spritmonitor. Każdy szczegół może mieć stałą wartość albo być odczytywany z encji (np. pomocnika lub czujnika szablonu) na początku ładowania. Zostaw puste to, czego nie wiesz: błędna stała wartość trafi do każdego wpisu.",
+          "data": {
+            "note": "Notatka",
+            "tires": "Opony",
+            "tires_entity": "Opony z encji",
+            "driving_style": "Styl jazdy",
+            "driving_style_entity": "Styl jazdy z encji",
+            "streets": "Drogi",
+            "streets_entity": "Drogi z encji",
+            "ac_entity": "Klimatyzacja",
+            "heating_entity": "Ogrzewanie postojowe",
+            "trailer_entity": "Przyczepa",
+            "bc_consumption_entity": "Komputer pokładowy: zużycie",
+            "bc_quantity_entity": "Komputer pokładowy: ilość",
+            "bc_speed_entity": "Komputer pokładowy: średnia prędkość"
+          },
+          "data_description": {
+            "note": "Dodawana do każdego wpisu.",
+            "tires_entity": "Ma pierwszeństwo przed stałym wyborem. Jej stan może być np. letnie, zimowe lub całoroczne.",
+            "driving_style_entity": "Ma pierwszeństwo przed stałym wyborem. Jej stan może być np. eco/wolno, normal lub sport/szybko.",
+            "streets_entity": "Ma pierwszeństwo przed stałym wyborem. Jej stan może wymieniać np. autostrada, miasto, drogi pozamiejskie.",
+            "ac_entity": "Zaznaczane, jeśli ta encja była włączona w dowolnym momencie od poprzedniego ładowania (np. klimatyzacja samochodu lub binarny czujnik szablonu).",
+            "heating_entity": "To samo dla ogrzewania postojowego lub klimatyzacji wstępnej.",
+            "trailer_entity": "To samo dla przyczepy.",
+            "bc_consumption_entity": "Odczytywane na początku ładowania.",
+            "bc_quantity_entity": "Odczytywane na początku ładowania.",
+            "bc_speed_entity": "Odczytywane na początku ładowania."
+          }
+        },
+        "place": {
+          "title": "Miejsce ładowania",
+          "description": "Gdzie samochód był ładowany. W domu wysyłane są poniższe dane, gdzie indziej nazwa strefy. Bez lokalizatora ładowania zmierzone przez Twoją ładowarkę liczą się jako domowe.",
+          "data": {
+            "location_tracker": "Lokalizacja samochodu",
+            "home_station": "Firma w domu",
+            "home_location": "Miejsce w domu",
+            "home_country": "Kraj w domu",
+            "send_position": "Wysyłaj pozycję"
+          },
+          "data_description": {
+            "location_tracker": "Lokalizator samochodu (lub osoba). Decyduje, czy ładowanie było w domu.",
+            "home_station": "Np. Twoja ładowarka lub dostawca energii, pokazywane jako firma ładująca.",
+            "home_location": "Np. Dom.",
+            "home_country": "Tak, jak zapisuje go Spritmonitor, np. D dla Niemiec.",
+            "send_position": "Wysyła do Spritmonitor pozycję ładowania (lokalizację samochodu, a w domu – Twojego domu). Domyślnie wyłączone."
+          }
+        },
+        "cost": {
+          "title": "Koszt ładowania",
+          "description": "Cena wysyłana z każdym ładowaniem, w walucie Twoich poprzednich ładowań w Spritmonitor (w przeciwnym razie w walucie Home Assistant). Stała cena lub czujnik ceny dotyczy ładowań zmierzonych przez Twoją ładowarkę, bo to Twoja taryfa domowa.",
+          "data": {
+            "cost_mode": "Koszt",
+            "price_per_kwh": "Cena za kWh",
+            "price_entity_id": "Cena za kWh z encji",
+            "cost_entity_id": "Koszt z encji"
+          },
+          "data_description": {
+            "cost_mode": "Bez kosztu, stała cena za kWh, czujnik z ceną za kWh lub czujnik z samym kosztem.",
+            "price_per_kwh": "Twoja taryfa domowa za kWh.",
+            "price_entity_id": "Np. bieżąca stawka Twojego dostawcy energii. Odczytywana w trakcie ładowania, więc ładowanie w godzinach szczytu i poza nimi dostaje właściwą średnią.",
+            "cost_entity_id": "Np. koszt sesji ładowarki lub suma narastająca. Wysyłany jest jej wzrost w trakcie ładowania."
+          }
         }
       },
       "error": {
         "odometer_required": "Wybierz licznik przebiegu samochodu.",
         "energy_required": "Wybierz ładowarkę lub licznik energii albo energię ostatniego ładowania samochodu.",
-        "battery_required": "Wybierz też poziom baterii: bez ładowarki lub licznika to po nim widać, że samochód się ładuje."
+        "battery_required": "Wybierz też poziom baterii: bez ładowarki lub licznika to po nim widać, że samochód się ładuje.",
+        "price_required": "Podaj cenę za kWh.",
+        "entity_required": "Wybierz encję."
       }
     },
     "issues": {

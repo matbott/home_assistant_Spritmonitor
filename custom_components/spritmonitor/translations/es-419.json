@@ -95,6 +95,10 @@
   },
   "selector": {
     "charging_log_mode": { "options": { "off": "Desactivado", "log_only": "Solo registrar (no enviar)", "send": "Enviar a Spritmonitor" } },
+    "tires": { "options": { "none": "Sin indicar", "summertires": "Neumáticos de verano", "wintertires": "Neumáticos de invierno", "allyeartires": "Neumáticos todo el año" } },
+    "driving_style": { "options": { "none": "Sin indicar", "slow": "Tranquilo", "normal": "Normal", "fast": "Rápido" } },
+    "streets": { "options": { "autobahn": "Autopista", "city": "Ciudad", "land": "Carretera" } },
+    "cost_mode": { "options": { "none": "Sin costo", "fixed": "Precio fijo por kWh", "price_entity": "Precio por kWh desde una entidad", "cost_entity": "Costo desde una entidad" } },
     "vehicle_type": {
       "options": {
         "combustion": "Combustión",
@@ -106,6 +110,15 @@
   "options": {
     "step": {
       "init": {
+        "title": "Opciones del vehículo",
+        "menu_options": {
+          "charging_log": "Registro de cargas",
+          "details": "Detalles de la entrada (neumáticos, vías, extras…)",
+          "place": "Lugar de carga",
+          "cost": "Costo de la carga"
+        }
+      },
+      "charging_log": {
         "title": "Registro de cargas",
         "description": "Registra cada carga en Spritmonitor automáticamente. Una carga se envía cuando el auto arranca, así que una carga pausada o interrumpida, o una recarga con el auto estacionado, se convierte en una sola entrada. La energía siempre se mide, nunca se estima: elige un cargador (wallbox) o un medidor de energía que mida solo este auto, y/o el sensor del propio auto con la energía de su última carga. No envíes además las cargas con tu propia automatización, o cada carga se registrará dos veces.",
         "data": {
@@ -126,12 +139,79 @@
           "plug": "Opcional. Si se indica, solo cuenta la carga mientras este auto está enchufado, p. ej., cuando otro auto comparte el cargador.",
           "min_kwh": "Las cargas más pequeñas no se envían."
         }
+      },
+      "details": {
+        "title": "Detalles de la entrada",
+        "description": "Lo que se incluye en cada entrada de carga, como en la app de Spritmonitor. Cada detalle puede ser un valor fijo o leerse de una entidad (p. ej., un ayudante o un sensor de plantilla) cuando empieza la carga. Deja vacío lo que no sepas: un valor fijo erróneo acabará en todas las cargas.",
+        "data": {
+          "note": "Nota",
+          "tires": "Neumáticos",
+          "tires_entity": "Neumáticos desde entidad",
+          "driving_style": "Estilo de conducción",
+          "driving_style_entity": "Estilo de conducción desde entidad",
+          "streets": "Vías",
+          "streets_entity": "Vías desde entidad",
+          "ac_entity": "Aire acondicionado",
+          "heating_entity": "Calefacción estacionaria",
+          "trailer_entity": "Remolque",
+          "bc_consumption_entity": "Computadora de a bordo: consumo",
+          "bc_quantity_entity": "Computadora de a bordo: cantidad",
+          "bc_speed_entity": "Computadora de a bordo: velocidad promedio"
+        },
+        "data_description": {
+          "note": "Se agrega a cada entrada.",
+          "tires_entity": "Tiene prioridad sobre la opción fija. Su estado puede ser, p. ej., verano, invierno o todo el año.",
+          "driving_style_entity": "Tiene prioridad sobre la opción fija. Su estado puede ser, p. ej., eco/lento, normal o sport/rápido.",
+          "streets_entity": "Tiene prioridad sobre la opción fija. Su estado puede enumerar, p. ej., autopista, ciudad, carretera.",
+          "ac_entity": "Se marca si esta entidad estuvo encendida en algún momento desde la carga anterior (p. ej., la climatización del auto o un sensor binario de plantilla).",
+          "heating_entity": "Igual, para la calefacción estacionaria o el preacondicionamiento.",
+          "trailer_entity": "Igual, para un remolque.",
+          "bc_consumption_entity": "Se lee cuando empieza la carga.",
+          "bc_quantity_entity": "Se lee cuando empieza la carga.",
+          "bc_speed_entity": "Se lee cuando empieza la carga."
+        }
+      },
+      "place": {
+        "title": "Lugar de carga",
+        "description": "Dónde cargó el auto. En casa se envían los datos de abajo; en otro lugar, el nombre de la zona. Sin un rastreador de ubicación, las cargas que midió tu cargador cuentan como en casa.",
+        "data": {
+          "location_tracker": "Ubicación del auto",
+          "home_station": "Empresa en casa",
+          "home_location": "Lugar en casa",
+          "home_country": "País en casa",
+          "send_position": "Enviar la posición"
+        },
+        "data_description": {
+          "location_tracker": "El rastreador del auto (o una persona). Decide si una carga fue en casa.",
+          "home_station": "P. ej., tu cargador o tu compañía eléctrica, que aparece como empresa de carga.",
+          "home_location": "P. ej., Casa.",
+          "home_country": "Como lo escribe Spritmonitor, p. ej., D para Alemania.",
+          "send_position": "Envía a Spritmonitor la posición de la carga (la ubicación del auto o, en casa, la de tu casa). Desactivado de forma predeterminada."
+        }
+      },
+      "cost": {
+        "title": "Costo de la carga",
+        "description": "El precio que se envía con cada carga, en la moneda de tus cargas anteriores en Spritmonitor (si no, la moneda de Home Assistant). Un precio fijo o un sensor de precio se aplica a las cargas que midió tu cargador, porque es tu tarifa doméstica.",
+        "data": {
+          "cost_mode": "Costo",
+          "price_per_kwh": "Precio por kWh",
+          "price_entity_id": "Precio por kWh desde entidad",
+          "cost_entity_id": "Costo desde entidad"
+        },
+        "data_description": {
+          "cost_mode": "Sin costo, un precio fijo por kWh, un sensor con el precio por kWh o un sensor con el propio costo.",
+          "price_per_kwh": "Tu tarifa doméstica por kWh.",
+          "price_entity_id": "P. ej., la tarifa actual de tu compañía eléctrica. Se lee mientras entra la energía, así que una carga entre horas pico y valle obtiene el promedio correcto.",
+          "cost_entity_id": "P. ej., el costo de la sesión del cargador o un total acumulado. Se envía su aumento durante la carga."
+        }
       }
     },
     "error": {
       "odometer_required": "Elige el odómetro del auto.",
       "energy_required": "Elige un cargador o medidor de energía, o la energía de la última carga del auto.",
-      "battery_required": "Elige también el nivel de batería: sin cargador ni medidor, es lo que indica que el auto está cargando."
+      "battery_required": "Elige también el nivel de batería: sin cargador ni medidor, es lo que indica que el auto está cargando.",
+      "price_required": "Ingresa el precio por kWh.",
+      "entity_required": "Elige la entidad."
     }
   },
   "issues": {

@@ -75,9 +75,44 @@ CONF_PLUG = "plug"
 CONF_MIN_KWH = "min_kwh"
 DEFAULT_MIN_KWH = 0.5
 
+# Charging log: what goes into each entry (fixed values, or read from an entity)
+CONF_NOTE = "note"
+CONF_TIRES = "tires"
+CONF_TIRES_ENTITY = "tires_entity"
+CONF_DRIVING_STYLE = "driving_style"
+CONF_DRIVING_STYLE_ENTITY = "driving_style_entity"
+CONF_STREETS = "streets"
+CONF_STREETS_ENTITY = "streets_entity"
+CONF_AC_ENTITY = "ac_entity"
+CONF_HEATING_ENTITY = "heating_entity"
+CONF_TRAILER_ENTITY = "trailer_entity"
+CONF_BC_CONSUMPTION = "bc_consumption_entity"
+CONF_BC_QUANTITY = "bc_quantity_entity"
+CONF_BC_SPEED = "bc_speed_entity"
+NOT_SET = "none"
+
+# Charging log: where the car charged
+CONF_LOCATION_TRACKER = "location_tracker"
+CONF_HOME_STATION = "home_station"
+CONF_HOME_LOCATION = "home_location"
+CONF_HOME_COUNTRY = "home_country"
+CONF_SEND_POSITION = "send_position"
+
+# Charging log: cost
+CONF_COST_MODE = "cost_mode"
+COST_NONE = "none"
+COST_FIXED = "fixed"
+COST_PRICE_ENTITY = "price_entity"
+COST_COST_ENTITY = "cost_entity"
+COST_MODES = [COST_NONE, COST_FIXED, COST_PRICE_ENTITY, COST_COST_ENTITY]
+CONF_PRICE_PER_KWH = "price_per_kwh"
+CONF_PRICE_ENTITY = "price_entity_id"
+CONF_COST_ENTITY = "cost_entity_id"
+
 # Fired for every charge the charging log finishes (sent, logged only, skipped, rejected)
 EVENT_CHARGE_LOGGED = "spritmonitor_charge_logged"
 API_FUELSORTS_URL = f"{API_BASE_URL}/fuelsorts.json"
+API_CURRENCIES_URL = f"{API_BASE_URL}/currencies.json"
 API_TANK_FUELINGS_URL_TPL = f"{API_BASE_URL}/vehicle/{{vehicle_id}}/tank/{{tank_id}}/fuelings.json"
 # Fuel sort "electricity", used when neither an earlier charge nor fuelsorts.json says otherwise
 DEFAULT_ELECTRICITY_FUELSORT_ID = 19
