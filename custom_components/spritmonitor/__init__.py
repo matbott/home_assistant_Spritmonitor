@@ -2,6 +2,7 @@
 
 import logging
 import aiohttp
+from dataclasses import dataclass
 from datetime import timedelta, datetime
 
 from homeassistant.config_entries import ConfigEntry
@@ -29,8 +30,12 @@ from .const import (
     VEHICLE_TYPE_ELECTRIC,
     API_TANKS_URL_TPL,
     AUTH_ERROR_STATUSES,
+    CONF_CHARGING_LOG,
+    CHARGING_LOG_OFF,
+    VEHICLE_TYPE_COMBUSTION,
 )
 
+from .charging_log import ChargingLog
 from .services import async_setup_services
 from .tanks import resolve_tank_ids
 
@@ -38,8 +43,16 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.SENSOR]
 
-# The vehicle's data coordinator is kept on its config entry (entry.runtime_data).
-type SpritmonitorConfigEntry = ConfigEntry[DataUpdateCoordinator[dict]]
+@dataclass
+class SpritmonitorData:
+    """What a vehicle keeps on its config entry (entry.runtime_data)."""
+
+    coordinator: DataUpdateCoordinator[dict]
+    # Only when the charging log is turned on in the vehicle's options
+    charging_log: ChargingLog | None = None
+
+
+type SpritmonitorConfigEntry = ConfigEntry[SpritmonitorData]
 
 
 def _raise_if_rejected(response: aiohttp.ClientResponse) -> None:
@@ -234,9 +247,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry)
     )
 
     await coordinator.async_config_entry_first_refresh()
-    entry.runtime_data = coordinator
+    entry.runtime_data = SpritmonitorData(coordinator)
+
+    # The charging log is opt-in per vehicle, in the options; it needs an electricity tank
+    if entry.options.get(CONF_CHARGING_LOG, CHARGING_LOG_OFF) != CHARGING_LOG_OFF and vehicle_type != VEHICLE_TYPE_COMBUSTION:
+        charging_log = ChargingLog(hass, entry, coordinator)
+        await charging_log.async_start()
+        entry.async_on_unload(charging_log.async_stop)
+        entry.runtime_data.charging_log = charging_log
+    else:
+        await ChargingLog.async_turned_off(hass, entry)
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry) -> None:
+    """Forget the charging log's stored state when the vehicle is removed."""
+    await ChargingLog.async_remove_store(hass, entry.entry_id)
 
 async def async_unload_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

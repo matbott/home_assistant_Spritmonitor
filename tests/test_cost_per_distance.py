@@ -44,7 +44,7 @@ async def test_falls_back_to_recent_fuelings_without_tanks(hass, aioclient_mock)
     aioclient_mock.get(TANKS_URL, status=500)
     entry = make_entry()
     assert await setup_entry(hass, entry)
-    assert entry.runtime_data.data["tanks"] is None
+    assert entry.runtime_data.coordinator.data["tanks"] is None
     # 180 EUR over the 1300 km of the sample fuelings
     assert sensor_state(hass, "cost_per_100_distance").state == "13.85"
 

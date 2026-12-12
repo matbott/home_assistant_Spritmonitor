@@ -34,6 +34,7 @@
     },
     "entity": {
       "sensor": {
+        "charging_log": { "name": "Dziennik ładowania", "state": { "idle": "Bezczynny", "charge_open": "Ładowanie otwarte", "retrying": "Oczekuje na ponowną próbę" } },
         "brand_model": { "name": "Marka i Model" },
         "license_plate": { "name": "Tablica Rejestracyjna" },
         "total_distance": { "name": "Całkowity Dystans" },
@@ -99,12 +100,58 @@
       }
     },
     "selector": {
+      "charging_log_mode": { "options": { "off": "Wyłączony", "log_only": "Tylko zapisuj (nie wysyłaj)", "send": "Wysyłaj do Spritmonitor" } },
       "vehicle_type": {
         "options": {
           "combustion": "Spalinowy",
           "electric": "Elektryczny",
           "phev": "Hybryda Plug-in (PHEV)"
         }
+      }
+    },
+    "options": {
+      "step": {
+        "init": {
+          "title": "Dziennik ładowania",
+          "description": "Automatycznie zapisuj każde ładowanie w Spritmonitor. Ładowanie jest wysyłane, gdy samochód odjedzie, więc wstrzymane lub przerwane ładowanie albo doładowanie na postoju staje się jednym wpisem. Energia jest zawsze mierzona, nigdy szacowana: wybierz ładowarkę (wallbox) lub licznik energii, który mierzy tylko ten samochód, i/lub czujnik samochodu z energią ostatniego ładowania. Nie wysyłaj ładowań dodatkowo własną automatyzacją, bo każde zostanie zapisane dwa razy.",
+          "data": {
+            "charging_log": "Dziennik ładowania",
+            "energy_meter": "Ładowarka (wallbox) lub licznik energii",
+            "vehicle_energy": "Energia ostatniego ładowania (samochód)",
+            "odometer": "Licznik przebiegu",
+            "battery_level": "Poziom baterii",
+            "plug": "Podłączony",
+            "min_kwh": "Minimalne ładowanie"
+          },
+          "data_description": {
+            "charging_log": "Wyłączony: nic nie jest zapisywane. Tylko zapisuj: każde ładowanie pojawia się w czujniku Dziennik ładowania z danymi, które zostałyby wysłane, ale nic nie jest wysyłane. Wysyłaj: ładowania są wysyłane do Spritmonitor.",
+            "energy_meter": "Licznik całkowitej energii (kWh) ładowarki lub licznik, który mierzy tylko ten samochód. Używany dla ładowań w domu.",
+            "vehicle_energy": "Opcjonalnie. Wartość samochodu dla energii ostatniego ładowania, używana, gdy ładowarka nie zmierzyła ładowania (np. ładowanie publiczne). Nie wybieraj czujnika, który szacuje ją z poziomu baterii × pojemność.",
+            "odometer": "Wymagany. Licznik przebiegu samochodu: ładowanie kończy się, gdy się zmieni.",
+            "battery_level": "Wykrywa ładowania i zapisuje poziom baterii po ładowaniu (pełna od 99%). Zalecany; wymagany bez ładowarki lub licznika.",
+            "plug": "Opcjonalnie. Jeśli ustawiony, ładowanie liczy się tylko wtedy, gdy ten samochód jest podłączony, np. gdy inny samochód korzysta z tej samej ładowarki.",
+            "min_kwh": "Mniejsze ładowania nie są wysyłane."
+          }
+        }
+      },
+      "error": {
+        "odometer_required": "Wybierz licznik przebiegu samochodu.",
+        "energy_required": "Wybierz ładowarkę lub licznik energii albo energię ostatniego ładowania samochodu.",
+        "battery_required": "Wybierz też poziom baterii: bez ładowarki lub licznika to po nim widać, że samochód się ładuje."
+      }
+    },
+    "issues": {
+      "charging_log_failing": {
+        "title": "Nie można wysłać ładowań {name} do Spritmonitor",
+        "description": "Dziennik ładowania nie może wysłać ładowania: {reason}. Będzie ponawiać próby, a ten komunikat zniknie po wysłaniu ładowania."
+      },
+      "charging_log_rejected": {
+        "title": "Spritmonitor odrzucił ładowanie {name}",
+        "description": "Ładowanie z {date} nie zostało zapisane: {reason}. W razie potrzeby dodaj je ręcznie w Spritmonitor. Ten komunikat zniknie po wysłaniu ładowania."
+      },
+      "charging_log_unsent": {
+        "title": "Ładowania {name} czekają na wysłanie",
+        "description": "Niewysłane ładowania: {count}. Dziennik ładowania został przełączony z „Wysyłaj do Spritmonitor”, zanim zostały wysłane. Są zachowane: przełącz go z powrotem na „Wysyłaj do Spritmonitor”, aby je wysłać."
       }
     }
   }

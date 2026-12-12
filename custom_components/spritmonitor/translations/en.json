@@ -28,6 +28,7 @@
   },
   "entity": {
     "sensor": {
+      "charging_log": { "name": "Charging log", "state": { "idle": "Idle", "charge_open": "Charge open", "retrying": "Waiting to retry" } },
       "brand_model": { "name": "Brand and Model" },
       "license_plate": { "name": "License Plate" },
       "total_distance": { "name": "Total Distance Traveled" },
@@ -93,12 +94,58 @@
     }
   },
   "selector": {
+    "charging_log_mode": { "options": { "off": "Off", "log_only": "Log only (don't send)", "send": "Send to Spritmonitor" } },
     "vehicle_type": {
       "options": {
         "combustion": "Combustion",
         "electric": "Electric",
         "phev": "Plug-in Hybrid (PHEV)"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Charging log",
+        "description": "Log each charge to Spritmonitor automatically. A charge is sent once the car drives off, so a paused or interrupted charge, or a top-up while parked, becomes one entry. Energy is always measured, never estimated: pick a wallbox or energy meter that measures only this car, and/or the car's own sensor for the energy of its last charge. Don't also send charges with your own automation, or every charge is logged twice.",
+        "data": {
+          "charging_log": "Charging log",
+          "energy_meter": "Wallbox or energy meter",
+          "vehicle_energy": "Car's energy of the last charge",
+          "odometer": "Odometer",
+          "battery_level": "Battery level",
+          "plug": "Plugged in",
+          "min_kwh": "Minimum charge"
+        },
+        "data_description": {
+          "charging_log": "Off: nothing is logged. Log only: each charge appears on the Charging log sensor with what would be sent, but nothing is sent. Send: charges are sent to Spritmonitor.",
+          "energy_meter": "A total energy (kWh) counter of the wallbox, or a meter that measures only this car. Used for charges at home.",
+          "vehicle_energy": "Optional. The car's own figure for the energy of its last charge, used when the wallbox didn't measure the charge (e.g. public charging). Don't pick a sensor that estimates it from battery level × capacity.",
+          "odometer": "Required. The car's odometer: a charge is finished when it moves.",
+          "battery_level": "Detects charges and records the battery level after charging (full from 99%). Recommended; required without a wallbox or meter.",
+          "plug": "Optional. If set, charging only counts while this car is plugged in, e.g. when another car shares the wallbox.",
+          "min_kwh": "Smaller charges are not sent."
+        }
+      }
+    },
+    "error": {
+      "odometer_required": "Pick the car's odometer.",
+      "energy_required": "Pick a wallbox or energy meter, or the car's energy of the last charge.",
+      "battery_required": "Pick the battery level as well: without a wallbox or meter, it's what shows the car is charging."
+    }
+  },
+  "issues": {
+    "charging_log_failing": {
+      "title": "Charges of {name} can't be sent to Spritmonitor",
+      "description": "The charging log keeps failing to send a charge: {reason}. It keeps retrying, and this message goes away once a charge has been sent."
+    },
+    "charging_log_rejected": {
+      "title": "Spritmonitor rejected a charge of {name}",
+      "description": "The charge of {date} was not stored: {reason}. Add it in Spritmonitor by hand if needed. This message goes away once a charge has been sent."
+    },
+    "charging_log_unsent": {
+      "title": "Charges of {name} are waiting to be sent",
+      "description": "Unsent charges: {count}. The charging log was switched away from \"Send to Spritmonitor\" before they were sent. They are kept: switch it back to \"Send to Spritmonitor\" to send them."
     }
   }
 }

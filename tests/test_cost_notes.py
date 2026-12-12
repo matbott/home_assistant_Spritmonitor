@@ -63,7 +63,7 @@ async def test_cost_notes_are_optional(hass, aioclient_mock):
     aioclient_mock.get(COSTSNOTES_URL, status=500)
     entry = make_entry()
     assert await setup_entry(hass, entry)
-    assert entry.runtime_data.data["costs_notes"] is None
+    assert entry.runtime_data.coordinator.data["costs_notes"] is None
     assert sensor_state(hass, "last_cost_entry_date").state == "unknown"
     assert sensor_state(hass, "last_cost_entry_note").attributes.get("latest_by_type") is None
     # Nothing to name, so the cost types are not requested at all
@@ -82,7 +82,7 @@ async def test_cost_type_names_are_cached(hass, aioclient_mock):
     mock_api(aioclient_mock, extra={COSTSNOTES_URL: COSTS_NOTES, DISTRIBUTION_URL: DISTRIBUTION})
     entry = make_entry()
     assert await setup_entry(hass, entry)
-    coordinator = entry.runtime_data
+    coordinator = entry.runtime_data.coordinator
     assert len(calls_to(aioclient_mock, DISTRIBUTION_URL)) == 1
 
     # Same cost types again: names come from the cache
