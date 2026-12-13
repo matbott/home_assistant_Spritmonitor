@@ -191,7 +191,7 @@
       },
       "cost": {
         "title": "Cost of charging",
-        "description": "The price sent with each charge, in the currency of your previous charges in Spritmonitor (otherwise your Spritmonitor account's currency). A fixed price or a price sensor applies to charges your wallbox measured, as it's your home tariff.",
+        "description": "The price sent with each charge, in the currency of your previous charges in Spritmonitor (otherwise your Spritmonitor account's currency). A fixed price or a price sensor is your home tariff: it applies to every charge at home (as the car's location said; without one, a charge your wallbox measured), never to a charge elsewhere.",
         "data": {
           "cost_mode": "Cost",
           "price_per_kwh": "Price per kWh",

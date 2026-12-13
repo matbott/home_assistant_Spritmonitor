@@ -612,8 +612,7 @@ class ChargingLog:
         self._add_trip_computer(params, context)
 
         zone = context.get("zone")
-        # Without a location tracker, a charge the wallbox measured is a charge at home
-        at_home = zone == "home" if zone is not None else record["source"] == SOURCE_WALLBOX
+        at_home = _at_home(record)
         if at_home:
             for key, field in ((CONF_HOME_STATION, "stationname"), (CONF_HOME_LOCATION, "location")):
                 if value := (options.get(key) or "").strip():
@@ -665,13 +664,17 @@ class ChargingLog:
             params[field] = value
 
     def _price(self, record: dict) -> float | None:
-        """The total price of the charge, depending on the cost option."""
+        """The total price of the charge, depending on the cost option.
+
+        A fixed price or a price sensor is the home tariff, so it applies to every charge at home,
+        whether the wallbox or the car measured it, and never to a charge elsewhere.
+        """
         options = self.entry.options
         mode = options.get(CONF_COST_MODE, COST_NONE)
-        wallbox = record["source"] == SOURCE_WALLBOX
-        if mode == COST_FIXED and wallbox and options.get(CONF_PRICE_PER_KWH):
+        at_home = _at_home(record)
+        if mode == COST_FIXED and at_home and options.get(CONF_PRICE_PER_KWH):
             return round(record["energy_kwh"] * float(options[CONF_PRICE_PER_KWH]), 2)
-        if mode == COST_PRICE_ENTITY and wallbox:
+        if mode == COST_PRICE_ENTITY and at_home:
             return record.get("priced_cost")
         if mode == COST_COST_ENTITY:
             return record.get("metered_cost")
@@ -791,6 +794,15 @@ class _BuildError(Exception):
 
 class _AuthError(_BuildError):
     """Spritmonitor refused the token while the charge was being prepared."""
+
+
+def _at_home(record: dict) -> bool:
+    """Whether a charge was at home: the location tracker said so when it started or, without
+    a tracker, the wallbox measured it."""
+    zone = (record.get("context") or {}).get("zone")
+    if zone is not None:
+        return zone == "home"
+    return record["source"] == SOURCE_WALLBOX
 
 
 def _set(value) -> str | None:

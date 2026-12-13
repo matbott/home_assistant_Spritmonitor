@@ -94,6 +94,10 @@ class OpenCharge:
     # Cost of the metered energy at the price per kWh of the moment, and how much of it was priced
     priced_cost: float = 0.0
     priced_kwh: float = 0.0
+    # Without a meter, the battery level's rises show when the energy went in: each rise weighted
+    # by the price at that moment, and the rise that was priced (percentage points)
+    priced_rise_cost: float = 0.0
+    priced_rise: float = 0.0
     # Increase of a cost sensor (e.g. the charger's session cost) during the charge
     metered_cost: float = 0.0
     # Time the meter was moving, in minutes, and the energy metered in that time
@@ -250,12 +254,19 @@ class ChargeTracker:
             self.open.battery_end = max(self.open.battery_end or value, value)
             if previous is not None and value - previous >= BATTERY_RISE_MIN:
                 self.open.last_activity = now
+                self._price_rise(self.open, value - previous)
             return []
         if previous is not None and value - previous >= BATTERY_RISE_MIN and self._may_charge():
             charge = self._open(now)
             charge.battery_start = previous
             charge.battery_end = value
+            self._price_rise(charge, value - previous)
         return []
+
+    def _price_rise(self, charge: OpenCharge, rise: float) -> None:
+        if self.price is not None:
+            charge.priced_rise_cost += rise * self.price
+            charge.priced_rise += rise
 
     def update_vehicle_energy(self, value_kwh: float | None, now: datetime) -> list[ClosedCharge]:
         """The car's own "energy of the last charge" figure."""
@@ -420,14 +431,29 @@ class ChargeTracker:
                 battery_start=charge.battery_start,
                 battery_end=charge.battery_end,
                 skip_reason=skip,
-                # Energy that came in before a price was known is costed at the average price
-                priced_cost=round(charge.priced_cost / charge.priced_kwh * energy, 2)
-                if wallbox and charge.priced_kwh > 0 else None,
+                priced_cost=self._priced_cost(charge, energy, wallbox),
                 metered_cost=charge.metered_cost or None,
                 charging_minutes=minutes or None,
                 charging_power=power,
             )
         )
+
+    @staticmethod
+    def _priced_cost(charge: OpenCharge, energy: float | None, wallbox: bool) -> float | None:
+        """The charge's cost at the price per kWh of the moment the energy went in.
+
+        With the wallbox's meter, each metered kWh at its price. With only the car's figure, the
+        average price weighted by the battery level's rises, as those show when the car charged
+        (a charge waiting for a cheap slot is priced at the slot's rate, not the plug-in time's).
+        Energy that came in before a price was known is costed at the average price.
+        """
+        if not energy:
+            return None
+        if wallbox and charge.priced_kwh > 0:
+            return round(charge.priced_cost / charge.priced_kwh * energy, 2)
+        if not wallbox and charge.priced_rise > 0:
+            return round(charge.priced_rise_cost / charge.priced_rise * energy, 2)
+        return None
 
     def _take_closed(self) -> list[ClosedCharge]:
         closed, self._closed = self._closed, []

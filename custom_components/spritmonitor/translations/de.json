@@ -191,7 +191,7 @@
       },
       "cost": {
         "title": "Ladekosten",
-        "description": "Der Preis, der mit jedem Ladevorgang gesendet wird, in der Währung deiner bisherigen Ladevorgänge in Spritmonitor (sonst in der Währung deines Spritmonitor-Kontos). Ein fester Preis oder ein Preissensor gilt für Ladevorgänge, die deine Wallbox gemessen hat, da es dein Haushaltstarif ist.",
+        "description": "Der Preis, der mit jedem Ladevorgang gesendet wird, in der Währung deiner bisherigen Ladevorgänge in Spritmonitor (sonst in der Währung deines Spritmonitor-Kontos). Ein fester Preis oder ein Preissensor ist dein Haushaltstarif: Er gilt für jeden Ladevorgang zu Hause (laut Standort des Autos; ohne Standort für Ladevorgänge, die deine Wallbox gemessen hat), nie für Ladevorgänge anderswo.",
         "data": {
           "cost_mode": "Kosten",
           "price_per_kwh": "Preis pro kWh",

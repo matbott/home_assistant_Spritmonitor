@@ -308,3 +308,45 @@ async def test_trip_computer_speed_in_mph_for_a_mi_per_kwh_trip_computer(hass, a
     params = await sent(hass, aioclient_mock, freezer, {"bc_speed_entity": "sensor.mg_speed"},
                         vehicle={**EV, "bcconsumptionunit": "mi/kWh", "tripunit": "km"})
     assert params["bc_speed"] == 30.0
+
+
+async def _car_measured_charge(hass, aioclient_mock, freezer, zone, options):
+    """A charge only the car measured (no wallbox meter), with the tracker in the given zone."""
+    car_energy = "sensor.car_last_charge_energy"
+    mock_ev_api(aioclient_mock)
+    car_states(hass)
+    hass.states.async_set(car_energy, "30.0", {"unit_of_measurement": "kWh"})
+    hass.states.async_set(TRACKER, zone, {"latitude": 51.15, "longitude": 0.87})
+    all_options = {**OPTIONS, "vehicle_energy": car_energy, "location_tracker": TRACKER, **options}
+    del all_options["energy_meter"]
+    await setup_ev(hass, options=all_options)
+    freezer.tick(timedelta(hours=1))
+    hass.states.async_set("sensor.car_battery", "75", {"unit_of_measurement": "%"})
+    await hass.async_block_till_done()
+    hass.states.async_set(car_energy, "25.0", {"unit_of_measurement": "kWh"})
+    await hass.async_block_till_done()
+    await drive_off(hass, freezer)
+    [(_, _, params, _)] = posts(aioclient_mock)
+    assert params["charge_info"] == "source_vehicle"
+    return params
+
+
+async def test_home_tariff_applies_to_a_car_measured_charge_at_home(hass, aioclient_mock, freezer):
+    """E.g. the wallbox is offline or has no meter: the tracker says home, so it's the home tariff."""
+    params = await _car_measured_charge(hass, aioclient_mock, freezer, "home",
+                                        {"cost_mode": "fixed", "price_per_kwh": 0.07})
+    assert params["price"] == 1.75
+
+
+async def test_price_sensor_applies_to_a_car_measured_charge_at_home(hass, aioclient_mock, freezer):
+    rate = "input_number.octopus_electric_now"
+    hass.states.async_set(rate, "0.0703", {"unit_of_measurement": "GBP/kWh"})
+    params = await _car_measured_charge(hass, aioclient_mock, freezer, "home",
+                                        {"cost_mode": "price_entity", "price_entity_id": rate})
+    assert params["price"] == 1.76  # 25 kWh x 0.0703
+
+
+async def test_home_tariff_not_applied_away_from_home(hass, aioclient_mock, freezer):
+    params = await _car_measured_charge(hass, aioclient_mock, freezer, "Work",
+                                        {"cost_mode": "fixed", "price_per_kwh": 0.07})
+    assert "price" not in params
