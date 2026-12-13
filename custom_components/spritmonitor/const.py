@@ -1,6 +1,7 @@
 # Contenido para: const.py
 
 """Constants for the Spritmonitor integration."""
+import logging
 import re
 
 import voluptuous as vol
@@ -122,12 +123,19 @@ QUANTITY_UNIT_KWH = 5
 # Service constants
 SERVICE_ADD_FUELING = "add_fueling"
 def _country(value):
-    """Spritmonitor's numeric country id. A letter code ("GB", "D") is turned into it, since
-    Spritmonitor ignores letter codes and would store the entry without a country."""
+    """Spritmonitor's numeric country id. A code ("GB", "D", "DE") is turned into it, since
+    Spritmonitor ignores letter codes and would store the entry without a country.
+
+    An unknown value never fails the action (before 4.8.0 any value was accepted): it's logged
+    and the entry is stored without a country, as Spritmonitor would have done.
+    """
     if value is None or str(value).strip() == "":
         return None
     if (number := country_id(value)) is None:
-        raise vol.Invalid("country must be a Spritmonitor country id (1 to 43) or its code, e.g. 12 or GB")
+        logging.getLogger(__package__).warning(
+            "Unknown country %r: the entry is stored without a country. Use a Spritmonitor country "
+            "id (1 to 43) or a country code such as GB, D or DE", value,
+        )
     return number
 
 

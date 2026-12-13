@@ -239,7 +239,7 @@ tap_action:
   action: more-info
 ```
 
-The form asks for the **amount** (in the unit of your previous refuels, usually litres), the **total price**, whether you **filled the tank**, and optionally the **odometer**, **station** and a **note**. A notification confirms each refuel once Spritmonitor has stored it, and sending the same refuel twice by accident stores it once.
+The form asks for the **amount** (in the unit of your previous refuels, usually litres), the **total price**, whether you **filled the tank**, and optionally the **odometer**, **station** and a **note**. A notification confirms each refuel once Spritmonitor has stored it. A second tap while the form is still sending is ignored. Two refuels that look alike (same amount on the same day) are always kept as two entries.
 
 The first refuel on a tank in Spritmonitor needs the fuel sort and unit, so add that one in the Spritmonitor app or website.
 
@@ -252,11 +252,11 @@ Since 4.8.0, these fields can be left out:
 | Field | Left out, it's |
 |---|---|
 | `tank_id` | The vehicle's fuel tank (an electric car's battery). |
-| `trip` | Worked out from the odometer and your previous entry on the tank. |
+| `trip` | Left to Spritmonitor, which works it out from the odometer and the entry before it on the tank. A trip you give is still sent: a smaller one is a deliberate correction, e.g. part of the stretch was driven on a car's other fuel. |
 | `fuelsort_id`, `quantity_unit_id` | The same as your previous entry on the tank. |
 | `odometer` | Read from `odometer_entity` if you give one, converted to the vehicle's distance unit in Spritmonitor. |
 
-`country` takes Spritmonitor's country id, as the action's dropdown sends it. In YAML you can also give its code, e.g. `GB` or `D`, which is turned into the id (Spritmonitor ignores letter codes).
+`country` takes Spritmonitor's country id, as the action's dropdown sends it. In YAML you can also give a country code, Spritmonitor's (`GB`, `D`) or ISO (`DE`), which is turned into the id (Spritmonitor ignores letter codes). An unknown value doesn't stop the entry: it's stored without a country and a warning is logged.
 
 ### Safe retries with `clientid`
 Pass an optional `clientid`: an id you generate for the entry, exactly 32 hexadecimal digits. If the same entry is sent again with the same `clientid` (a retry, or the automation running twice), Spritmonitor updates the stored entry instead of adding a second one. Home Assistant's `md5` filter gives a suitable id, for example from the vehicle and the time it was plugged in:
