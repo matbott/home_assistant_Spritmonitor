@@ -226,6 +226,14 @@
     "charging_log_unsent": {
       "title": "Ladevorgänge von {name} warten auf das Senden",
       "description": "Noch nicht gesendete Ladevorgänge: {count}. Das Ladeprotokoll wurde von „An Spritmonitor senden“ umgestellt, bevor sie gesendet wurden. Sie bleiben erhalten: Stelle es wieder auf „An Spritmonitor senden“, um sie zu senden."
+    },
+    "add_fueling_failed": {
+      "title": "Ein Eintrag für {name} konnte nicht in Spritmonitor gespeichert werden",
+      "description": "Die Aktion spritmonitor.add_fueling ist fehlgeschlagen: {reason}. Die Betankung bzw. der Ladevorgang wurde nicht gespeichert. Trage ihn erneut ein (oder von Hand in Spritmonitor), sobald die Ursache behoben ist. Diese Meldung verschwindet, sobald der nächste Eintrag für dieses Fahrzeug gespeichert wurde."
+    },
+    "value_left_out": {
+      "title": "Bei einem Eintrag für {name} wurde ein Wert weggelassen",
+      "description": "Spritmonitor kann den Wert für {field} ({value}) nicht übernehmen, daher wurde er im Eintrag weggelassen; alles andere im Eintrag blieb erhalten. Prüfe die Einstellung oder Automation, die ihn liefert. Diese Meldung verschwindet, sobald ein Eintrag ohne dieses Problem durchgeht."
     }
   }
 }

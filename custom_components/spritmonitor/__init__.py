@@ -36,6 +36,7 @@ from .const import (
 )
 
 from .charging_log import ChargingLog
+from .problems import clear_all as clear_all_problems
 from .services import async_setup_services
 from .tanks import resolve_tank_ids
 
@@ -263,8 +264,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry) -> None:
-    """Forget the charging log's stored state when the vehicle is removed."""
+    """Forget the charging log's stored state and the vehicle's repair issues when it's removed."""
     await ChargingLog.async_remove_store(hass, entry.entry_id)
+    clear_all_problems(hass, entry.entry_id)
 
 async def async_unload_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

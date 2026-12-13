@@ -249,3 +249,7 @@ def country_id(value) -> int | None:
         return number if 0 <= number <= max(SPRITMONITOR_COUNTRY_CODES.values()) else None
     code = text.upper()
     return SPRITMONITOR_COUNTRY_CODES.get(code, COUNTRY_IDS.get(code))
+
+
+class UnknownCountry(str):
+    """A country value Spritmonitor doesn't know. It's left out of the entry, and reported."""

@@ -91,6 +91,7 @@ from .const import (
     TANK_TYPE_ELECTRICITY,
     VEHICLE_TYPE_ELECTRIC,
 )
+from .problems import clear_value_left_out, report_value_left_out
 from .services import _describe_rejection, api_headers, async_post_fueling
 from .tanks import resolve_tank_ids
 
@@ -641,20 +642,26 @@ class ChargingLog:
         for field in TRIP_COMPUTER_KEYS.values():
             value = context.get(field)
             if value is None:
+                clear_value_left_out(self.hass, self.entry, field)
                 continue
             unit = context.get(f"{field}_unit")
+            target = vehicle_unit
             if field == "bc_consumption":
                 value = convert_consumption(value, unit, vehicle_unit)
             elif field == "bc_speed":
-                value = convert_speed(value, unit, speed_unit(vehicle_unit, distance_unit))
+                target = speed_unit(vehicle_unit, distance_unit)
+                value = convert_speed(value, unit, target)
             else:
                 value = convert_quantity(value, unit)
             if value is NOT_CONVERTIBLE:
                 _LOGGER.warning(
                     "%s of %s is in %s, which can't be converted to the vehicle's unit in Spritmonitor "
-                    "(%s), so it isn't sent", field, self.entry.title, unit, vehicle_unit or distance_unit,
+                    "(%s), so it isn't sent", field, self.entry.title, unit, target,
                 )
+                # Shown as a repair issue, so the missing value doesn't go unnoticed
+                report_value_left_out(self.hass, self.entry, field, f"{unit} → {target}")
                 continue
+            clear_value_left_out(self.hass, self.entry, field)
             params[field] = value
 
     def _price(self, record: dict) -> float | None:

@@ -226,6 +226,14 @@
     "charging_log_unsent": {
       "title": "Cargas de {name} pendientes de enviar",
       "description": "Cargas sin enviar: {count}. El registro de cargas se cambió de «Enviar a Spritmonitor» antes de enviarlas. Se conservan: vuelve a ponerlo en «Enviar a Spritmonitor» para enviarlas."
+    },
+    "add_fueling_failed": {
+      "title": "No se pudo guardar una entrada de {name} en Spritmonitor",
+      "description": "La acción spritmonitor.add_fueling falló: {reason}. El repostaje o la carga no se guardó: vuelve a añadirlo (o hazlo a mano en Spritmonitor) cuando la causa esté resuelta. Este mensaje desaparece cuando se guarde la siguiente entrada de este vehículo."
+    },
+    "value_left_out": {
+      "title": "Se omitió un valor en una entrada de {name}",
+      "description": "Spritmonitor no acepta el valor de {field} ({value}), así que se omitió en la entrada; todo lo demás de la entrada se conservó. Revisa el ajuste o la automatización que lo proporciona. Este mensaje desaparece cuando una entrada se procese sin este problema."
     }
   }
 }

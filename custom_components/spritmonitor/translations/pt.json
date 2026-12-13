@@ -232,6 +232,14 @@
     "charging_log_unsent": {
       "title": "Carregamentos de {name} à espera de envio",
       "description": "Carregamentos por enviar: {count}. O registo de carregamentos foi mudado de «Enviar para o Spritmonitor» antes de serem enviados. Estão guardados: volte a pô-lo em «Enviar para o Spritmonitor» para os enviar."
+    },
+    "add_fueling_failed": {
+      "title": "Não foi possível guardar uma entrada de {name} no Spritmonitor",
+      "description": "A ação spritmonitor.add_fueling falhou: {reason}. O abastecimento ou carregamento não foi guardado: adicione-o de novo (ou manualmente no Spritmonitor) quando a causa estiver resolvida. Esta mensagem desaparece quando a próxima entrada deste veículo for guardada."
+    },
+    "value_left_out": {
+      "title": "Um valor foi omitido numa entrada de {name}",
+      "description": "O Spritmonitor não aceita o valor de {field} ({value}), por isso foi omitido da entrada; tudo o resto da entrada foi mantido. Verifique a definição ou automação que o fornece. Esta mensagem desaparece quando uma entrada passar sem este problema."
     }
   }
 }
