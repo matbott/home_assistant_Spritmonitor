@@ -227,3 +227,24 @@ COUNTRY_IDS = {
     "AR": 42,  # RA
     "AU": 43,  # AUS
 }
+
+# The same ids by the letter code Spritmonitor uses (and fuelings.json returns)
+SPRITMONITOR_COUNTRY_CODES = {
+    "D": 1, "A": 2, "CH": 3, "F": 4, "B": 5, "CDN": 6, "CZ": 7, "DK": 8, "E": 9, "FIN": 10,
+    "FL": 11, "GB": 12, "GR": 13, "H": 14, "I": 15, "IRL": 16, "IS": 17, "L": 18, "LT": 19,
+    "LV": 20, "M": 21, "MA": 22, "MC": 23, "N": 24, "NL": 25, "P": 26, "PL": 27, "RO": 28,
+    "RUS": 29, "S": 30, "SK": 31, "SLO": 32, "HR": 33, "UA": 34, "AND": 35, "BIH": 36,
+    "SRB": 37, "EST": 38, "BG": 39, "USA": 40, "TR": 41, "RA": 42, "AUS": 43,
+}
+
+
+def country_id(value) -> int | None:
+    """Spritmonitor's numeric country id from an id or a letter code ("12", 12, "GB", "D").
+
+    Spritmonitor ignores letter codes, so they're turned into the id. None if unknown.
+    """
+    text = str(value).strip()
+    if text.isdigit():
+        number = int(text)
+        return number if 0 <= number <= max(SPRITMONITOR_COUNTRY_CODES.values()) else None
+    return SPRITMONITOR_COUNTRY_CODES.get(text.upper())

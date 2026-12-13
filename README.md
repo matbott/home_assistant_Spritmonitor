@@ -20,6 +20,7 @@ This integration brings a wealth of data to your dashboard, from average consump
 * 💡 **Calculated Sensors**: Transforms raw data into useful insights, like consumption trends, an eco-driving index, and your real cost per distance.
 * 🏆 **Ranking Data**: Compare your vehicle's performance against other similar models on Spritmonitor.
 * ⚡ **Charging log**: Opt-in per vehicle. Logs every charge of an EV or PHEV to Spritmonitor by itself, from your wallbox or meter, with no automation needed.
+* ⛽ **Refuel form**: A ready-made form for logging a refuel from a dashboard button. Enter the amount (and price); the date, odometer, trip, fuel sort and unit are filled in for you.
 
 ## 📥 Installation (HACS)
 
@@ -220,8 +221,42 @@ Its state is **Idle**, **Charge open** (a charge has started and will be sent wh
 - **Don't run it alongside your own automation** that sends charges, or every charge is logged twice. Use **Log only** to compare the two first.
 - **Check the car's "energy of the last charge" sensor.** Some car integrations estimate it from battery level × capacity (mg-saic-ha's does) rather than measuring it. Don't pick one of those; use a wallbox or meter for that car instead.
 
+## ⛽ Logging a refuel
+Refuels can't be detected like charges (a fuel level sensor can't tell how much went in or what it cost), so there's a form for them instead. It's a script blueprint: tap a button, enter the amount and, if you like, the price, and it's sent to Spritmonitor. The date, the odometer, the trip since your last refuel, the fuel sort and the unit are filled in for you from the car and your previous entry.
+
+[![Import the refuel form blueprint into Home Assistant.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmatbott%2Fhome_assistant_Spritmonitor%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fspritmonitor%2Flog_refuel.yaml)
+
+1. Import the blueprint with the button above, then **Create script** from it.
+2. Pick the **vehicle** and, ideally, the car's **odometer sensor** (it's converted to the vehicle's distance unit in Spritmonitor). Without one, the form asks for the odometer. Leave **Tank** empty for the fuel tank; for a diesel with AdBlue, the AdBlue tank is `2`.
+3. Add a button to a dashboard that opens the form (use your script's entity ID):
+
+```yaml
+type: button
+entity: script.log_a_refuel_to_spritmonitor
+name: Log a refuel
+icon: mdi:gas-station
+tap_action:
+  action: more-info
+```
+
+The form asks for the **amount** (in the unit of your previous refuels, usually litres), the **total price**, whether you **filled the tank**, and optionally the **odometer**, **station** and a **note**. A notification confirms each refuel once Spritmonitor has stored it, and sending the same refuel twice by accident stores it once.
+
+The first refuel on a tank in Spritmonitor needs the fuel sort and unit, so add that one in the Spritmonitor app or website.
+
 ## Sending data back to Spritmonitor
 The `spritmonitor.add_fueling` action adds a fueling or charge to Spritmonitor. For charging, the built-in [charging log](#-charging-log) does this for you; use the action for anything else, or if you'd rather build your own automation (but not both for the same charges).
+
+### What the action fills in for you
+Since 4.8.0, these fields can be left out:
+
+| Field | Left out, it's |
+|---|---|
+| `tank_id` | The vehicle's fuel tank (an electric car's battery). |
+| `trip` | Worked out from the odometer and your previous entry on the tank. |
+| `fuelsort_id`, `quantity_unit_id` | The same as your previous entry on the tank. |
+| `odometer` | Read from `odometer_entity` if you give one, converted to the vehicle's distance unit in Spritmonitor. |
+
+`country` takes Spritmonitor's country id, as the action's dropdown sends it. In YAML you can also give its code, e.g. `GB` or `D`, which is turned into the id (Spritmonitor ignores letter codes).
 
 ### Safe retries with `clientid`
 Pass an optional `clientid`: an id you generate for the entry, exactly 32 hexadecimal digits. If the same entry is sent again with the same `clientid` (a retry, or the automation running twice), Spritmonitor updates the stored entry instead of adding a second one. Home Assistant's `md5` filter gives a suitable id, for example from the vehicle and the time it was plugged in:

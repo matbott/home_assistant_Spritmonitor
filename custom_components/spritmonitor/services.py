@@ -9,6 +9,8 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import async_get as async_get_device_registry
+from homeassistant.const import UnitOfLength
+from homeassistant.util.unit_conversion import DistanceConverter
 
 from .const import (
     DOMAIN,
@@ -18,6 +20,7 @@ from .const import (
     CONF_APP_TOKEN,
     CONF_BEARER_TOKEN,
     API_BASE_URL,
+    API_TANK_FUELINGS_URL_TPL,
     AUTH_ERROR_STATUSES,
 )
 
@@ -59,6 +62,9 @@ async def _async_add_fueling(hass: HomeAssistant, call: ServiceCall) -> dict:
     # Parse date
     data["date"] = _parse_date(data.get("date"))
 
+    # Fill in what was left out: tank, odometer from an entity, trip, fuel sort and unit
+    await _async_fill_in(hass, entry, vehicle_id, data)
+
     # Prepare parameters
     params = _prepare_base_params(data)
     params.update(_prepare_optional_params(data))
@@ -67,6 +73,103 @@ async def _async_add_fueling(hass: HomeAssistant, call: ServiceCall) -> dict:
 
     # Submit fueling
     return await _submit_fueling(hass, entry, vehicle_id, data["tank_id"], params)
+
+
+async def _async_fill_in(hass: HomeAssistant, entry, vehicle_id, data: dict) -> None:
+    """Fill in the optional values the action can work out itself (since 4.8.0)."""
+    if data.get("tank_id") is None:
+        data["tank_id"] = _default_tank(entry)
+    if data.get("odometer") is None and data.get("odometer_entity"):
+        data["odometer"] = _odometer_from_entity(hass, entry, data["odometer_entity"])
+
+    missing = [key for key in ("trip", "fuelsort_id", "quantity_unit_id") if data.get(key) is None]
+    if not missing:
+        return
+    if data.get("trip") is None and data.get("odometer") is None:
+        raise HomeAssistantError(
+            "Give the trip, or the odometer (or an odometer entity) to work it out from your previous entry"
+        )
+    previous = await _async_tank_entries(hass, entry, vehicle_id, data["tank_id"])
+    if data.get("trip") is None:
+        data["trip"] = _trip_since(previous, data["odometer"])
+    for key, field in (("fuelsort_id", "fuelsortid"), ("quantity_unit_id", "quantityunitid")):
+        if data.get(key) is None:
+            value = next((_as_int(f.get(field)) for f in previous if _as_int(f.get(field)) is not None), None)
+            if value is None:
+                raise HomeAssistantError(f"Give {key}: there's no earlier entry on this tank to take it from")
+            data[key] = value
+
+
+def _default_tank(entry) -> int:
+    """The vehicle's fuel tank, or for an electric car its battery."""
+    if entry.state is ConfigEntryState.LOADED:
+        tank_ids = (entry.runtime_data.coordinator.data or {}).get("tank_ids") or {}
+        if (tank := tank_ids.get("fuel") or tank_ids.get("electric")) is not None:
+            return int(tank)
+    raise HomeAssistantError("Give the tank: the vehicle's tanks aren't known yet")
+
+
+def _odometer_from_entity(hass: HomeAssistant, entry, entity_id: str) -> float:
+    """The entity's odometer reading, in the vehicle's distance unit in Spritmonitor."""
+    state = hass.states.get(entity_id)
+    try:
+        value = float(state.state)
+    except (AttributeError, TypeError, ValueError):
+        raise HomeAssistantError(f"Can't read the odometer from {entity_id}") from None
+    unit = state.attributes.get("unit_of_measurement")
+    data = entry.runtime_data.coordinator.data if entry.state is ConfigEntryState.LOADED else None
+    target = {"km": UnitOfLength.KILOMETERS, "mi": UnitOfLength.MILES}.get(((data or {}).get("units") or {}).get("trip"))
+    if unit and target and unit != target and unit in DistanceConverter.VALID_UNITS:
+        value = DistanceConverter.convert(value, unit, target)
+    return round(value, 1)
+
+
+def _trip_since(previous: list[dict], odometer: float) -> float:
+    """Distance since the previous entry on the tank below this odometer (0 for the first one)."""
+    if not previous:
+        return 0
+    earlier = [o for f in previous if (o := _as_float(f.get("odometer"))) is not None and o < odometer - 0.5]
+    if not earlier:
+        raise HomeAssistantError(
+            "The odometer isn't after your previous entry on this tank, so the trip can't be worked out: give it"
+        )
+    return round(odometer - max(earlier), 1)
+
+
+async def _async_tank_entries(hass: HomeAssistant, entry, vehicle_id, tank_id) -> list[dict]:
+    """The latest entries on the tank, newest first."""
+    url = API_TANK_FUELINGS_URL_TPL.format(vehicle_id=vehicle_id, tank_id=tank_id)
+    session = async_get_clientsession(hass)
+    try:
+        async with session.get(
+            f"{url}?limit=10", headers=api_headers(entry), timeout=aiohttp.ClientTimeout(total=30)
+        ) as response:
+            if response.status in AUTH_ERROR_STATUSES:
+                entry.async_start_reauth(hass)
+                raise HomeAssistantError(
+                    f"Spritmonitor rejected the Application ID or Bearer Token (HTTP {response.status}). "
+                    "Re-enter them from the notification in Settings."
+                )
+            if response.status != 200:
+                raise HomeAssistantError(f"Couldn't read the previous entries (HTTP {response.status})")
+            result = await response.json()
+    except (aiohttp.ClientError, TimeoutError) as err:
+        raise HomeAssistantError(f"Couldn't read the previous entries: {err}") from err
+    return [f for f in result if isinstance(f, dict)] if isinstance(result, list) else []
+
+
+def _as_int(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _as_float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _validate_position(data: dict) -> None:

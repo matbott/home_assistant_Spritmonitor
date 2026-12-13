@@ -4,6 +4,8 @@
 import re
 
 import voluptuous as vol
+
+from .entry_fields import country_id
 import homeassistant.helpers.config_validation as cv
 
 # Domain for the integration
@@ -119,6 +121,16 @@ QUANTITY_UNIT_KWH = 5
 
 # Service constants
 SERVICE_ADD_FUELING = "add_fueling"
+def _country(value):
+    """Spritmonitor's numeric country id. A letter code ("GB", "D") is turned into it, since
+    Spritmonitor ignores letter codes and would store the entry without a country."""
+    if value is None or str(value).strip() == "":
+        return None
+    if (number := country_id(value)) is None:
+        raise vol.Invalid("country must be a Spritmonitor country id (1 to 43) or its code, e.g. 12 or GB")
+    return number
+
+
 def _clientid(value):
     """An optional id the caller generates for the entry, so a retry can't store it twice.
 
@@ -138,21 +150,26 @@ def _clientid(value):
 SERVICE_ADD_FUELING_SCHEMA = vol.Schema(
     {
         vol.Required("vehicle_device"): cv.string,
-        vol.Required("tank_id"): vol.Coerce(int),
+        # Optional since 4.8.0: the vehicle's fuel tank (an electric car's battery) by default
+        vol.Optional("tank_id"): vol.Any(vol.Coerce(int), None),
         vol.Required("date"): cv.datetime,
-        vol.Required("trip"): vol.Coerce(float),
+        # Optional since 4.8.0: worked out from the odometer and the previous entry on the tank
+        vol.Optional("trip"): vol.Any(vol.Coerce(float), None),
         vol.Required("quantity"): vol.Coerce(float),
         vol.Required("type"): cv.string,
-        vol.Required("fuelsort_id"): vol.Coerce(int),
-        vol.Required("quantity_unit_id"): vol.Coerce(int),
+        # Optional since 4.8.0: the same as the previous entry on the tank
+        vol.Optional("fuelsort_id"): vol.Any(vol.Coerce(int), None),
+        vol.Optional("quantity_unit_id"): vol.Any(vol.Coerce(int), None),
         vol.Optional("odometer"): vol.Any(vol.Coerce(float), None),
+        # Read when odometer isn't given, converted to the vehicle's distance unit
+        vol.Optional("odometer_entity"): vol.Any(cv.entity_id, None),
         vol.Optional("price"): vol.Any(vol.Coerce(float), None),
         vol.Optional("currency_id"): vol.Any(vol.Coerce(int), None),
         vol.Optional("pricetype"): vol.Any(vol.Coerce(int), None),
         vol.Optional("note"): vol.Any(cv.string, None),
         vol.Optional("stationname"): vol.Any(cv.string, None),
         vol.Optional("location"): vol.Any(cv.string, None),
-        vol.Optional("country"): vol.Any(cv.string, None),
+        vol.Optional("country"): _country,
         vol.Optional("bc_consumption"): vol.Any(vol.Coerce(float), None),
         vol.Optional("bc_quantity"): vol.Any(vol.Coerce(float), None),
         vol.Optional("bc_speed"): vol.Any(vol.Coerce(float), None),

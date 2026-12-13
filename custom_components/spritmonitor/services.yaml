@@ -12,8 +12,8 @@ add_fueling:
 
     tank_id:
       name: Tank
-      description: "Select the tank to add fuelings for. For Diesel, Petrol, LPG, Electric, Hydrogen and standard Hybrid vehicles, select 1. For Plug-in Hybrids, the fuel tank is 1 and the battery is 2. For Diesel with AdBlue, Diesel is 1 and AdBlue is 2."
-      required: true
+      description: "Select the tank to add fuelings for. For Diesel, Petrol, LPG, Electric, Hydrogen and standard Hybrid vehicles, select 1. For Plug-in Hybrids, the fuel tank is 1 and the battery is 2. For Diesel with AdBlue, Diesel is 1 and AdBlue is 2. Leave empty for the vehicle's fuel tank (an electric car's battery)."
+      required: false
       example: "1"
       selector:
         select:
@@ -33,8 +33,8 @@ add_fueling:
 
     trip:
       name: Trip
-      description: "Trip of the fueling to be added."
-      required: true
+      description: "Trip of the fueling to be added. Leave empty to work it out from the odometer and your previous entry on the tank."
+      required: false
       example: "652.4"
       selector:
         text:
@@ -62,8 +62,8 @@ add_fueling:
 
     fuelsort_id:
       name: Fuel Sort
-      description: "Id of the fuelsort of the fueling to be added."
-      required: true
+      description: "Id of the fuelsort of the fueling to be added. Leave empty to use the same as your previous entry on the tank."
+      required: false
       example: "1"
       selector:
         select:
@@ -116,8 +116,8 @@ add_fueling:
 
     quantity_unit_id:
       name: Quantity Unit
-      description: "Numerical id of quantity unit:"
-      required: true
+      description: "Numerical id of quantity unit. Leave empty to use the same as your previous entry on the tank."
+      required: false
       example: "1"
       selector:
         select:
@@ -139,6 +139,14 @@ add_fueling:
       example: "45123"
       selector:
         number:
+
+    odometer_entity:
+      name: Odometer entity
+      description: "Read the odometer from this entity instead (e.g. the car's odometer sensor), converted to the vehicle's distance unit in Spritmonitor. Used when Odometer is empty."
+      example: "sensor.my_car_odometer"
+      selector:
+        entity:
+          domain: sensor
 
     price:
       name: Price
@@ -258,8 +266,8 @@ add_fueling:
 
     country:
       name: Country
-      description: "Country of the gas station for the fueling to be added."
-      example: "D"
+      description: "Country of the gas station for the fueling to be added. In YAML, Spritmonitor's country id (e.g. 12) or its code (e.g. GB)."
+      example: "12"
       selector:
         select:
           options:
@@ -341,6 +349,14 @@ add_fueling:
               label: "Slovenia"
             - value: "37"
               label: "Serbia"
+            - value: "41"
+              label: "Turkey"
+            - value: "40"
+              label: "United States"
+            - value: "42"
+              label: "Argentina"
+            - value: "43"
+              label: "Australia"
 
     bc_consumption:
       name: BC Consumption

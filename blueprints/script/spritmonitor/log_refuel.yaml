@@ -1,0 +1,130 @@
+blueprint:
+  name: Log a refuel to Spritmonitor
+  description: >
+    A form for logging a refuel to Spritmonitor from a dashboard button or the app.
+    Run it, enter the litres (and the price if you like), and it's sent. The date, the
+    odometer, the trip since your last refuel, the fuel sort and the unit are filled in for
+    you from the car and your previous entry in Spritmonitor.
+
+
+    The odometer comes from the car's odometer sensor if you pick one; otherwise the form
+    asks for it. The first refuel on a tank in Spritmonitor needs the odometer entered.
+
+
+    Needs the Spritmonitor integration 4.8.0 or newer.
+  domain: script
+  source_url: https://github.com/matbott/home_assistant_Spritmonitor/blob/main/blueprints/script/spritmonitor/log_refuel.yaml
+  homeassistant:
+    min_version: 2025.12.0
+  input:
+    vehicle:
+      name: Vehicle
+      description: The vehicle in the Spritmonitor integration.
+      selector:
+        device:
+          integration: spritmonitor
+    odometer_entity:
+      name: Odometer sensor (optional)
+      description: >
+        The car's odometer. It's read when you log the refuel and converted to the vehicle's
+        distance unit in Spritmonitor. Leave empty to type the odometer in the form instead.
+      default: ""
+      selector:
+        entity:
+          domain: sensor
+    tank:
+      name: Tank (optional)
+      description: >
+        Leave empty for the vehicle's fuel tank. For a diesel with AdBlue, the AdBlue tank is 2.
+      default: ""
+      selector:
+        text:
+    confirm:
+      name: Confirm with a notification
+      description: Show a notification in Home Assistant once Spritmonitor has stored the refuel.
+      default: true
+      selector:
+        boolean:
+
+mode: single
+icon: mdi:gas-station
+
+fields:
+  quantity:
+    name: Amount
+    description: How much fuel went in, in the same unit as your previous refuels (usually litres).
+    required: true
+    selector:
+      number:
+        min: 0
+        max: 500
+        step: 0.01
+        mode: box
+  price:
+    name: Total price
+    description: What the refuel cost in total (optional).
+    selector:
+      number:
+        min: 0
+        max: 10000
+        step: 0.01
+        mode: box
+  full:
+    name: Filled the tank
+    description: Turn off if you didn't fill up completely.
+    default: true
+    selector:
+      boolean:
+  odometer:
+    name: Odometer
+    description: Only needed without an odometer sensor, or to correct it.
+    selector:
+      number:
+        min: 0
+        max: 9999999
+        step: 1
+        mode: box
+  station:
+    name: Station
+    description: The petrol station, e.g. Tesco or Shell (optional).
+    selector:
+      text:
+  note:
+    name: Note
+    description: Optional.
+    selector:
+      text:
+
+variables:
+  vehicle: !input vehicle
+  odometer_entity: !input odometer_entity
+  tank: !input tank
+  confirm: !input confirm
+  typed_odometer: "{{ odometer | default(none) if odometer | default('') != '' else none }}"
+
+sequence:
+  - action: spritmonitor.add_fueling
+    data:
+      vehicle_device: "{{ vehicle }}"
+      tank_id: "{{ tank | int if tank | string | trim != '' else none }}"
+      date: "{{ now().strftime('%Y-%m-%d') }}"
+      quantity: "{{ quantity }}"
+      type: "{{ 'full' if full | default(true) else 'notfull' }}"
+      odometer: "{{ typed_odometer }}"
+      odometer_entity: "{{ odometer_entity if typed_odometer is none and odometer_entity else none }}"
+      price: "{{ price | default(none) if price | default('') != '' else none }}"
+      pricetype: "{{ 0 if price | default('') != '' else none }}"
+      stationname: "{{ station | default('') | trim or none }}"
+      note: "{{ note | default('') | trim or none }}"
+      # The same refuel sent twice (e.g. a double tap) is stored once
+      clientid: >-
+        {{ (vehicle ~ '|' ~ now().strftime('%Y-%m-%d') ~ '|' ~ quantity ~ '|' ~ (typed_odometer or '')) | md5 }}
+    response_variable: stored
+  - if: "{{ confirm }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: Spritmonitor
+          message: >-
+            Refuel of {{ quantity }} logged{{ ' at ' ~ (station | trim) if station | default('') | trim else '' }}
+            (entry {{ stored.id }}).
