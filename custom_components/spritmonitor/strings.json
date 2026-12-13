@@ -226,6 +226,14 @@
     "charging_log_unsent": {
       "title": "Charges of {name} are waiting to be sent",
       "description": "Unsent charges: {count}. The charging log was switched away from \"Send to Spritmonitor\" before they were sent. They are kept: switch it back to \"Send to Spritmonitor\" to send them."
+    },
+    "add_fueling_failed": {
+      "title": "An entry for {name} couldn't be stored in Spritmonitor",
+      "description": "The spritmonitor.add_fueling action failed: {reason}. The refuel or charge was not stored, so add it again (or by hand in Spritmonitor) once the cause is fixed. This message goes away once the next entry for this vehicle is stored."
+    },
+    "value_left_out": {
+      "title": "A value was left out of an entry for {name}",
+      "description": "Spritmonitor can't take the {field} value ({value}), so it was left out of the entry; everything else in the entry was kept. Check the setting or automation that provides it. This message goes away once an entry goes through without this problem."
     }
   }
 }

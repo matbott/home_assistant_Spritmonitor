@@ -363,6 +363,10 @@ Only send what you actually know. Fixed values for tyres, A/C, heating or road t
 -   **Integration not found:** After installation, make sure you have restarted Home Assistant.
 -   **Sensors unavailable:** Ensure your API credentials (Vehicle ID and Bearer Token) are correct and that Home Assistant has an active internet connection. Check the logs under **Settings > System > Logs** for errors.
 -   **"Re-authentication required" / token rejected:** If Spritmonitor refuses your Bearer Token or Application ID (for example after you revoked the token), Home Assistant shows a re-authentication prompt under **Settings > Devices & services** instead of failing silently. Create a new token under [API access tokens](https://www.spritmonitor.de/de/mein_account/passwort_aendern.html) and enter it there; no need to remove and re-add the vehicle. The same prompt appears when `spritmonitor.add_fueling` is refused.
+-   **Repairs:** Problems that would otherwise only be in the log appear under **Settings > System > Repairs**, one per vehicle and kind, and go away by themselves once the problem is gone:
+    -   **An entry couldn't be stored**: `spritmonitor.add_fueling` failed (Spritmonitor rejected the entry, couldn't be reached, or a value it needs couldn't be worked out), with the reason. In an automation the error otherwise only reaches the log and the automation's trace. It clears once the vehicle's next entry is stored.
+    -   **A value was left out**: an entry was stored, but a value Spritmonitor can't take was left out of it, e.g. an unknown `country` or a trip computer figure in a unit that can't be converted. It clears once an entry goes through without that problem.
+    -   The charging log's own problems (a charge rejected, sending keeps failing, unsent charges waiting) appear there too; see [Sending, retries and restarts](#sending-retries-and-restarts).
 
 ## 🤝 Contributions
 

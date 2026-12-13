@@ -12,6 +12,13 @@ from homeassistant.helpers.device_registry import async_get as async_get_device_
 from homeassistant.const import UnitOfLength
 from homeassistant.util.unit_conversion import DistanceConverter
 
+from .entry_fields import UnknownCountry
+from .problems import (
+    clear_add_fueling_failed,
+    clear_value_left_out,
+    report_add_fueling_failed,
+    report_value_left_out,
+)
 from .const import (
     DOMAIN,
     SERVICE_ADD_FUELING_SCHEMA,
@@ -25,6 +32,10 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class TokenRefused(HomeAssistantError):
+    """Spritmonitor refused the token; the re-authentication prompt tells the user."""
 
 
 def async_setup_services(hass: HomeAssistant) -> None:
@@ -62,17 +73,34 @@ async def _async_add_fueling(hass: HomeAssistant, call: ServiceCall) -> dict:
     # Parse date
     data["date"] = _parse_date(data.get("date"))
 
-    # Fill in what was left out: tank, odometer from an entity, trip, fuel sort and unit
-    await _async_fill_in(hass, entry, vehicle_id, data)
+    # From here on a failure means the refuel or charge isn't stored. In an automation that only
+    # reaches the log and the trace, so it's also shown as a repair issue until the next entry.
+    try:
+        # Fill in what was left out: tank, odometer from an entity, fuel sort and unit
+        await _async_fill_in(hass, entry, vehicle_id, data)
 
-    # Prepare parameters
-    params = _prepare_base_params(data)
-    params.update(_prepare_optional_params(data))
-    _combine_attributes(data, params)
-    _combine_charge_info(data, params)
+        # Prepare parameters
+        params = _prepare_base_params(data)
+        params.update(_prepare_optional_params(data))
+        _combine_attributes(data, params)
+        _combine_charge_info(data, params)
 
-    # Submit fueling
-    return await _submit_fueling(hass, entry, vehicle_id, data["tank_id"], params)
+        # Submit fueling
+        result = await _submit_fueling(hass, entry, vehicle_id, data["tank_id"], params)
+    except TokenRefused:
+        raise
+    except HomeAssistantError as err:
+        report_add_fueling_failed(hass, entry, str(err))
+        raise
+    clear_add_fueling_failed(hass, entry)
+
+    country = data.get("country")
+    if isinstance(country, UnknownCountry):
+        _LOGGER.warning("Unknown country %r for %s: the entry was stored without a country", str(country), entry.title)
+        report_value_left_out(hass, entry, "country", str(country))
+    else:
+        clear_value_left_out(hass, entry, "country")
+    return result
 
 
 async def _async_fill_in(hass: HomeAssistant, entry, vehicle_id, data: dict) -> None:
@@ -135,7 +163,7 @@ async def _async_tank_entries(hass: HomeAssistant, entry, vehicle_id, tank_id) -
         ) as response:
             if response.status in AUTH_ERROR_STATUSES:
                 entry.async_start_reauth(hass)
-                raise HomeAssistantError(
+                raise TokenRefused(
                     f"Spritmonitor rejected the Application ID or Bearer Token (HTTP {response.status}). "
                     "Re-enter them from the notification in Settings."
                 )
@@ -234,7 +262,7 @@ def _prepare_optional_params(data: dict) -> dict:
     params = {}
     for key, api_name in mapping.items():
         value = data.get(key)
-        if value is None:
+        if value is None or isinstance(value, UnknownCountry):
             continue
 
         if key == "streets":
@@ -332,13 +360,13 @@ async def async_post_fueling(hass: HomeAssistant, entry, vehicle_id, tank_id, pa
 async def _submit_fueling(hass: HomeAssistant, entry, vehicle_id: str, tank_id: str, params: dict) -> dict:
     try:
         status, resp_json, resp_text = await async_post_fueling(hass, entry, vehicle_id, tank_id, params)
-    except aiohttp.ClientError as err:
-        raise HomeAssistantError(f"Connection error: {err}") from err
+    except (aiohttp.ClientError, TimeoutError) as err:
+        raise HomeAssistantError(f"Connection error: {err or 'timed out'}") from err
 
     if status in AUTH_ERROR_STATUSES:
         # Ask the user for a new token rather than failing silently on every run.
         entry.async_start_reauth(hass)
-        raise HomeAssistantError(
+        raise TokenRefused(
             f"Spritmonitor rejected the Application ID or Bearer Token (HTTP {status}). "
             "Re-enter them from the notification in Settings."
         )

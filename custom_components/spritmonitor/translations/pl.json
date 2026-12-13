@@ -232,6 +232,14 @@
       "charging_log_unsent": {
         "title": "Ładowania {name} czekają na wysłanie",
         "description": "Niewysłane ładowania: {count}. Dziennik ładowania został przełączony z „Wysyłaj do Spritmonitor”, zanim zostały wysłane. Są zachowane: przełącz go z powrotem na „Wysyłaj do Spritmonitor”, aby je wysłać."
+      },
+      "add_fueling_failed": {
+        "title": "Nie udało się zapisać wpisu {name} w Spritmonitor",
+        "description": "Akcja spritmonitor.add_fueling nie powiodła się: {reason}. Tankowanie lub ładowanie nie zostało zapisane: dodaj je ponownie (lub ręcznie w Spritmonitor) po usunięciu przyczyny. Ten komunikat zniknie po zapisaniu kolejnego wpisu dla tego pojazdu."
+      },
+      "value_left_out": {
+        "title": "Pominięto wartość we wpisie {name}",
+        "description": "Spritmonitor nie przyjmuje wartości {field} ({value}), więc została pominięta we wpisie; reszta wpisu została zachowana. Sprawdź ustawienie lub automatyzację, która ją dostarcza. Ten komunikat zniknie, gdy wpis przejdzie bez tego problemu."
       }
     }
   }
