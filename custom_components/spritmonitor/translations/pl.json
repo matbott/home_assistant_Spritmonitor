@@ -197,7 +197,7 @@
         },
         "cost": {
           "title": "Koszt ładowania",
-          "description": "Cena wysyłana z każdym ładowaniem, w walucie Twoich poprzednich ładowań w Spritmonitor (w przeciwnym razie w walucie Twojego konta Spritmonitor). Stała cena lub czujnik ceny dotyczy ładowań zmierzonych przez Twoją ładowarkę, bo to Twoja taryfa domowa.",
+          "description": "Cena wysyłana z każdym ładowaniem, w walucie Twoich poprzednich ładowań w Spritmonitor (w przeciwnym razie w walucie Twojego konta Spritmonitor). Stała cena lub czujnik ceny to Twoja taryfa domowa: dotyczy każdego ładowania w domu (według lokalizacji samochodu; bez niej – ładowań zmierzonych przez Twoją ładowarkę), nigdy ładowań gdzie indziej.",
           "data": {
             "cost_mode": "Koszt",
             "price_per_kwh": "Cena za kWh",

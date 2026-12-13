@@ -1,14 +1,20 @@
 blueprint:
-  name: Log a refuel to Spritmonitor
+  name: Log a refuel or charge to Spritmonitor
   description: >
-    A form for logging a refuel to Spritmonitor from a dashboard button or the app.
-    Run it, enter the litres (and the price if you like), and it's sent. The date, the
-    odometer, the trip since your last refuel, the fuel sort and the unit are filled in for
-    you from the car and your previous entry in Spritmonitor.
+    A form for logging a refuel, or a charge, to Spritmonitor from a dashboard button or the
+    app. Run it, enter the amount (and the price if you like), and it's sent. The date, the
+    odometer, the fuel sort and the unit are filled in for you from the car and your previous
+    entry on the tank in Spritmonitor.
+
+
+    It logs to the vehicle's fuel tank, or an electric car's battery. For a plug-in hybrid,
+    create one script for refuels and a second one with the battery's tank (usually 2) for
+    charges you log by hand, e.g. public charges.
 
 
     The odometer comes from the car's odometer sensor if you pick one; otherwise the form
-    asks for it. The first refuel on a tank in Spritmonitor needs the odometer entered.
+    asks for it. The first entry on a tank needs adding in Spritmonitor itself, as there's no
+    earlier entry to take the fuel sort and unit from.
 
 
     Needs the Spritmonitor integration 4.8.0 or newer.
@@ -26,7 +32,7 @@ blueprint:
     odometer_entity:
       name: Odometer sensor (optional)
       description: >
-        The car's odometer. It's read when you log the refuel and converted to the vehicle's
+        The car's odometer. It's read when you log the entry and converted to the vehicle's
         distance unit in Spritmonitor. Leave empty to type the odometer in the form instead.
       default: ""
       selector:
@@ -35,13 +41,14 @@ blueprint:
     tank:
       name: Tank (optional)
       description: >
-        Leave empty for the vehicle's fuel tank. For a diesel with AdBlue, the AdBlue tank is 2.
+        Leave empty for the vehicle's fuel tank, or an electric car's battery. For a plug-in
+        hybrid's battery, or a diesel's AdBlue tank, enter its tank number (usually 2).
       default: ""
       selector:
         text:
     confirm:
       name: Confirm with a notification
-      description: Show a notification in Home Assistant once Spritmonitor has stored the refuel.
+      description: Show a notification in Home Assistant once Spritmonitor has stored the entry.
       default: true
       selector:
         boolean:
@@ -52,7 +59,9 @@ icon: mdi:gas-station
 fields:
   quantity:
     name: Amount
-    description: How much fuel went in, in the same unit as your previous refuels (usually litres).
+    description: >-
+      How much went in, in the same unit as your previous entries on this tank (usually
+      litres for fuel, kWh for a charge).
     required: true
     selector:
       number:
@@ -62,7 +71,7 @@ fields:
         mode: box
   price:
     name: Total price
-    description: What the refuel cost in total (optional).
+    description: What it cost in total (optional).
     selector:
       number:
         min: 0
@@ -70,8 +79,8 @@ fields:
         step: 0.01
         mode: box
   full:
-    name: Filled the tank
-    description: Turn off if you didn't fill up completely.
+    name: Full
+    description: Turn off if you didn't fill up or charge to full.
     default: true
     selector:
       boolean:
@@ -86,7 +95,7 @@ fields:
         mode: box
   station:
     name: Station
-    description: The petrol station, e.g. Tesco or Shell (optional).
+    description: The petrol or charging station, e.g. Tesco, Shell or Ionity (optional).
     selector:
       text:
   note:
@@ -127,5 +136,5 @@ sequence:
         data:
           title: Spritmonitor
           message: >-
-            Refuel of {{ quantity }} logged{{ ' at ' ~ (station | trim) if station | default('') | trim else '' }}
+            Logged {{ quantity }}{{ ' at ' ~ (station | trim) if station | default('') | trim else '' }}
             (entry {{ stored.id }}).

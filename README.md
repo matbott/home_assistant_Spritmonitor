@@ -20,7 +20,7 @@ This integration brings a wealth of data to your dashboard, from average consump
 * 💡 **Calculated Sensors**: Transforms raw data into useful insights, like consumption trends, an eco-driving index, and your real cost per distance.
 * 🏆 **Ranking Data**: Compare your vehicle's performance against other similar models on Spritmonitor.
 * ⚡ **Charging log**: Opt-in per vehicle. Logs every charge of an EV or PHEV to Spritmonitor by itself, from your wallbox or meter, with no automation needed.
-* ⛽ **Refuel form**: A ready-made form for logging a refuel from a dashboard button. Enter the amount (and price); the date, odometer, trip, fuel sort and unit are filled in for you.
+* ⛽ **Refuel form**: A ready-made form for logging a refuel (or a charge) from a dashboard button. Enter the amount (and price); the date, odometer, fuel sort and unit are filled in for you.
 
 ## 📥 Installation (HACS)
 
@@ -209,7 +209,7 @@ The place is taken when the charge starts, so it's still right after the car has
 | **Price per kWh from an entity** | Each kWh at the rate when it went in, e.g. from your energy supplier's current-rate sensor. A charge that runs across peak and off-peak hours gets the right total. |
 | **Cost from an entity** | The increase of a cost sensor during the charge, e.g. the charger's session cost. |
 
-The fixed price and the price sensor are your home tariff, so they only apply to charges your wallbox measured, not public charges. The price is sent as a total in the currency of your previous charges in Spritmonitor, otherwise your Spritmonitor account's currency.
+The fixed price and the price sensor are your home tariff, so they apply to every charge at home and never to a charge elsewhere. "At home" is what the car's location tracker said when the charge started; without a tracker, it's a charge your wallbox measured. A charge only the car measured (e.g. the wallbox was offline) is priced by when its battery level rose, so a charge waiting for a cheap slot gets the slot's rate. The price is sent as a total in the currency of your previous charges in Spritmonitor, otherwise your Spritmonitor account's currency.
 
 If your tariff changes now and then and there's no sensor for it, create a **Number** helper (Settings > Devices & services > Helpers) for the price per kWh, pick it as the price entity, and update it when your tariff changes.
 
@@ -221,27 +221,28 @@ Its state is **Idle**, **Charge open** (a charge has started and will be sent wh
 - **Don't run it alongside your own automation** that sends charges, or every charge is logged twice. Use **Log only** to compare the two first.
 - **Check the car's "energy of the last charge" sensor.** Some car integrations estimate it from battery level × capacity (mg-saic-ha's does) rather than measuring it. Don't pick one of those; use a wallbox or meter for that car instead.
 
-## ⛽ Logging a refuel
-Refuels can't be detected like charges (a fuel level sensor can't tell how much went in or what it cost), so there's a form for them instead. It's a script blueprint: tap a button, enter the amount and, if you like, the price, and it's sent to Spritmonitor. The date, the odometer, the trip since your last refuel, the fuel sort and the unit are filled in for you from the car and your previous entry.
+## ⛽ Logging a refuel (or a charge) by hand
+Refuels can't be detected like charges (a fuel level sensor can't tell how much went in or what it cost), so there's a form for them instead. It's a script blueprint: tap a button, enter the amount and, if you like, the price, and it's sent to Spritmonitor. The date, the odometer, the fuel sort and the unit are filled in for you from the car and your previous entry on the tank. It works for charges too, e.g. a public charge the charging log didn't catch.
 
 [![Import the refuel form blueprint into Home Assistant.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmatbott%2Fhome_assistant_Spritmonitor%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fspritmonitor%2Flog_refuel.yaml)
 
 1. Import the blueprint with the button above, then **Create script** from it.
-2. Pick the **vehicle** and, ideally, the car's **odometer sensor** (it's converted to the vehicle's distance unit in Spritmonitor). Without one, the form asks for the odometer. Leave **Tank** empty for the fuel tank; for a diesel with AdBlue, the AdBlue tank is `2`.
-3. Add a button to a dashboard that opens the form (use your script's entity ID):
+2. Pick the **vehicle** and, ideally, the car's **odometer sensor** (it's converted to the vehicle's distance unit in Spritmonitor). Without one, the form asks for the odometer.
+3. Leave **Tank** empty for the vehicle's fuel tank, or an electric car's battery. A plug-in hybrid can have two scripts from the blueprint: one for refuels with **Tank** empty, and one for charges with its battery's tank (usually `2`). A diesel's AdBlue tank is usually `2` too.
+4. Add a button to a dashboard that opens the form (use your script's entity ID):
 
 ```yaml
 type: button
-entity: script.log_a_refuel_to_spritmonitor
+entity: script.log_a_refuel_or_charge_to_spritmonitor
 name: Log a refuel
 icon: mdi:gas-station
 tap_action:
   action: more-info
 ```
 
-The form asks for the **amount** (in the unit of your previous refuels, usually litres), the **total price**, whether you **filled the tank**, and optionally the **odometer**, **station** and a **note**. A notification confirms each refuel once Spritmonitor has stored it. A second tap while the form is still sending is ignored. Two refuels that look alike (same amount on the same day) are always kept as two entries.
+The form asks for the **amount** (in the unit of your previous entries on the tank: usually litres for fuel, kWh for a charge), the **total price**, whether it was **full**, and optionally the **odometer**, **station** and a **note**. A notification confirms each entry once Spritmonitor has stored it. A second tap while the form is still sending is ignored. Two entries that look alike (same amount on the same day) are always kept as two.
 
-The first refuel on a tank in Spritmonitor needs the fuel sort and unit, so add that one in the Spritmonitor app or website.
+The first entry on a tank needs the fuel sort and unit, so add that one in the Spritmonitor app or website.
 
 ## Sending data back to Spritmonitor
 The `spritmonitor.add_fueling` action adds a fueling or charge to Spritmonitor. For charging, the built-in [charging log](#-charging-log) does this for you; use the action for anything else, or if you'd rather build your own automation (but not both for the same charges).

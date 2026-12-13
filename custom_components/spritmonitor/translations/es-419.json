@@ -191,7 +191,7 @@
       },
       "cost": {
         "title": "Costo de la carga",
-        "description": "El precio que se envía con cada carga, en la moneda de tus cargas anteriores en Spritmonitor (si no, la moneda de tu cuenta de Spritmonitor). Un precio fijo o un sensor de precio se aplica a las cargas que midió tu cargador, porque es tu tarifa doméstica.",
+        "description": "El precio que se envía con cada carga, en la moneda de tus cargas anteriores en Spritmonitor (si no, la moneda de tu cuenta de Spritmonitor). Un precio fijo o un sensor de precio es tu tarifa doméstica: se aplica a cada carga en casa (según la ubicación del auto; sin ella, a las cargas que midió tu cargador) y nunca a una carga en otro lugar.",
         "data": {
           "cost_mode": "Costo",
           "price_per_kwh": "Precio por kWh",

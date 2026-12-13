@@ -167,3 +167,45 @@ def test_country_ids_match_spritmonitor():
     """API 1.2.1: 43 ids, 1 = D (Germany) to 43 = AUS, each once."""
     assert sorted(COUNTRY_IDS.values()) == list(range(1, 44))
     assert (COUNTRY_IDS["DE"], COUNTRY_IDS["GB"], COUNTRY_IDS["AU"]) == (1, 12, 43)
+
+
+def test_car_measured_charge_priced_when_the_battery_rose():
+    """Without a meter, the battery's rises show when the car charged: plugged in at the peak
+    rate (30p) but charged in the cheap slot (7p), the charge costs the slot's rate."""
+    car = ChargeTracker(seed="entry")
+    car.update_odometer(10_000, at(-60))
+    car.update_vehicle_energy(30.0, at(-60))
+    car.update_battery(40, at(-60))
+    car.update_price(0.30, at(0))  # plugged in at 17:00, peak
+    car.update_price(0.07, at(390))  # cheap slot from 23:30
+    for minutes, level in ((400, 50), (450, 60), (500, 70)):
+        car.update_battery(level, at(minutes))
+    car.update_vehicle_energy(21.0, at(510))
+    [charge] = car.update_odometer(10_030, at(900))
+    assert charge.source == "vehicle"
+    assert charge.priced_cost == 1.47  # 21 kWh x 0.07
+
+
+def test_car_measured_charge_across_two_rates():
+    car = ChargeTracker(seed="entry")
+    car.update_odometer(10_000, at(-60))
+    car.update_vehicle_energy(30.0, at(-60))
+    car.update_battery(40, at(-60))
+    car.update_price(0.07, at(0))
+    car.update_battery(50, at(60))  # 10 points at 7p
+    car.update_price(0.30, at(61))
+    car.update_battery(60, at(120))  # 10 points at 30p
+    car.update_vehicle_energy(14.0, at(125))
+    [charge] = car.update_odometer(10_030, at(900))
+    assert charge.priced_cost == 2.59  # 14 kWh at the 18.5p average
+
+
+def test_car_measured_charge_without_a_price():
+    car = ChargeTracker(seed="entry")
+    car.update_odometer(10_000, at(-60))
+    car.update_vehicle_energy(30.0, at(-60))
+    car.update_battery(40, at(-60))
+    car.update_battery(60, at(60))
+    car.update_vehicle_energy(14.0, at(65))
+    [charge] = car.update_odometer(10_030, at(900))
+    assert charge.priced_cost is None
