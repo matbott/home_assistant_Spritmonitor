@@ -33,7 +33,7 @@ add_fueling:
 
     trip:
       name: Trip
-      description: "Trip of the fueling to be added. Leave empty to work it out from the odometer and your previous entry on the tank."
+      description: "Trip of the fueling to be added. Leave empty to let Spritmonitor work it out from the odometer. A smaller trip than the odometer gap is kept as a correction (e.g. part of the stretch was driven on the other fuel)."
       required: false
       example: "652.4"
       selector:
@@ -266,7 +266,7 @@ add_fueling:
 
     country:
       name: Country
-      description: "Country of the gas station for the fueling to be added. In YAML, Spritmonitor's country id (e.g. 12) or its code (e.g. GB)."
+      description: "Country of the gas station for the fueling to be added. In YAML, Spritmonitor's country id (e.g. 12) or a country code (e.g. GB or DE). An unknown value is left out."
       example: "12"
       selector:
         select:

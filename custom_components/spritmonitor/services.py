@@ -82,16 +82,17 @@ async def _async_fill_in(hass: HomeAssistant, entry, vehicle_id, data: dict) -> 
     if data.get("odometer") is None and data.get("odometer_entity"):
         data["odometer"] = _odometer_from_entity(hass, entry, data["odometer_entity"])
 
-    missing = [key for key in ("trip", "fuelsort_id", "quantity_unit_id") if data.get(key) is None]
-    if not missing:
-        return
+    # Without a trip, Spritmonitor works out the distance from the odometer: it places the entry
+    # in date order among all entries on the tank, which only the server knows. A trip that is
+    # given is still sent: a smaller one is a deliberate correction (e.g. part of the stretch was
+    # driven on a car's other fuel).
     if data.get("trip") is None and data.get("odometer") is None:
         raise HomeAssistantError(
-            "Give the trip, or the odometer (or an odometer entity) to work it out from your previous entry"
+            "Give the trip, or the odometer (or an odometer entity) so Spritmonitor can work it out"
         )
+    if data.get("fuelsort_id") is not None and data.get("quantity_unit_id") is not None:
+        return
     previous = await _async_tank_entries(hass, entry, vehicle_id, data["tank_id"])
-    if data.get("trip") is None:
-        data["trip"] = _trip_since(previous, data["odometer"])
     for key, field in (("fuelsort_id", "fuelsortid"), ("quantity_unit_id", "quantityunitid")):
         if data.get(key) is None:
             value = next((_as_int(f.get(field)) for f in previous if _as_int(f.get(field)) is not None), None)
@@ -124,18 +125,6 @@ def _odometer_from_entity(hass: HomeAssistant, entry, entity_id: str) -> float:
     return round(value, 1)
 
 
-def _trip_since(previous: list[dict], odometer: float) -> float:
-    """Distance since the previous entry on the tank below this odometer (0 for the first one)."""
-    if not previous:
-        return 0
-    earlier = [o for f in previous if (o := _as_float(f.get("odometer"))) is not None and o < odometer - 0.5]
-    if not earlier:
-        raise HomeAssistantError(
-            "The odometer isn't after your previous entry on this tank, so the trip can't be worked out: give it"
-        )
-    return round(odometer - max(earlier), 1)
-
-
 async def _async_tank_entries(hass: HomeAssistant, entry, vehicle_id, tank_id) -> list[dict]:
     """The latest entries on the tank, newest first."""
     url = API_TANK_FUELINGS_URL_TPL.format(vehicle_id=vehicle_id, tank_id=tank_id)
@@ -161,13 +150,6 @@ async def _async_tank_entries(hass: HomeAssistant, entry, vehicle_id, tank_id) -
 def _as_int(value) -> int | None:
     try:
         return int(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _as_float(value) -> float | None:
-    try:
-        return float(value)
     except (TypeError, ValueError):
         return None
 
@@ -215,14 +197,16 @@ def _parse_date(value) -> dt:
 
 
 def _prepare_base_params(data: dict) -> dict:
-    return {
+    params = {
         "date": data["date"].strftime("%d.%m.%Y"),
-        "trip": data["trip"],
         "quantity": data["quantity"],
         "type": data["type"],
         "fuelsortid": data["fuelsort_id"],
         "quantityunitid": data["quantity_unit_id"],
     }
+    if data.get("trip") is not None:
+        params["trip"] = data["trip"]
+    return params
 
 
 def _prepare_optional_params(data: dict) -> dict:

@@ -239,12 +239,13 @@ SPRITMONITOR_COUNTRY_CODES = {
 
 
 def country_id(value) -> int | None:
-    """Spritmonitor's numeric country id from an id or a letter code ("12", 12, "GB", "D").
-
-    Spritmonitor ignores letter codes, so they're turned into the id. None if unknown.
+    """Spritmonitor's numeric country id from an id, Spritmonitor's letter code or an ISO code
+    ("12", 12, "GB", "D", "DE"). Spritmonitor ignores letter codes, so they're turned into the id.
+    The codes in both tables mean the same country. None if unknown.
     """
     text = str(value).strip()
     if text.isdigit():
         number = int(text)
         return number if 0 <= number <= max(SPRITMONITOR_COUNTRY_CODES.values()) else None
-    return SPRITMONITOR_COUNTRY_CODES.get(text.upper())
+    code = text.upper()
+    return SPRITMONITOR_COUNTRY_CODES.get(code, COUNTRY_IDS.get(code))

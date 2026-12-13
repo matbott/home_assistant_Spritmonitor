@@ -564,19 +564,18 @@ class ChargingLog:
             raise _BuildError("no odometer reading")
         odometer = round(odometer)
 
-        earlier = [f for f in previous if _as_float(f.get("odometer")) is not None
-                   and _as_float(f.get("odometer")) < odometer - 0.5]
+        # No trip: Spritmonitor works out the distance from the odometer and the entry before it
+        # in date order. A trip worked out here from the last few entries could come out smaller
+        # than the real gap (e.g. a mistyped odometer), and Spritmonitor would keep it as a
+        # deliberate correction. The previous entries still decide "first", fuel sort and currency.
         if not previous:
-            fueling_type, trip = "first", 0
+            fueling_type = "first"
         else:
-            last = max((_as_float(f["odometer"]) for f in earlier), default=None)
-            trip = round(odometer - last, 1) if last is not None else 0
             fueling_type = "full" if record["full"] else "notfull"
 
         params = {
             "date": record["date"],
             "odometer": odometer,
-            "trip": trip,
             "quantity": record["energy_kwh"],
             "type": fueling_type,
             "fuelsortid": await self._async_fuelsort_id(previous),

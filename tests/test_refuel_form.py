@@ -54,12 +54,14 @@ async def add_fueling(hass, **data):
 # --- add_fueling fills in what it can ------------------------------------------------------------
 
 
-async def test_trip_fuel_sort_unit_and_tank_come_from_the_previous_entry(hass, aioclient_mock):
+async def test_fuel_sort_unit_and_tank_come_from_the_previous_entry(hass, aioclient_mock):
     _, device = await setup_vehicle(hass, aioclient_mock)
     result = await add_fueling(hass, vehicle_device=device, date="2026-12-12", quantity=40.5, type="full",
                                odometer=31_120)
     [params] = posted(aioclient_mock)
-    assert (params["trip"], params["fuelsortid"], params["quantityunitid"]) == (620.0, 7, 1)
+    assert (params["fuelsortid"], params["quantityunitid"], params["odometer"]) == (7, 1, 31_120)
+    # Review of #44: Spritmonitor works out the distance from the odometer itself
+    assert "trip" not in params
     assert result == {"id": 4242}
 
 
@@ -81,7 +83,7 @@ async def test_odometer_from_an_entity_in_the_vehicles_unit(hass, aioclient_mock
                       odometer_entity=ODOMETER)
     [params] = posted(aioclient_mock)
     assert params["odometer"] == 31068.6  # 50,000 km in miles
-    assert params["trip"] == 568.6
+    assert "trip" not in params
 
 
 async def test_first_entry_on_a_tank_has_no_trip(hass, aioclient_mock):
@@ -92,7 +94,7 @@ async def test_first_entry_on_a_tank_has_no_trip(hass, aioclient_mock):
     await add_fueling(hass, vehicle_device=device, date="2026-12-12", quantity=40.5, type="first",
                       odometer=1000, fuelsort_id=7, quantity_unit_id=1)
     [params] = posted(aioclient_mock)
-    assert params["trip"] == 0
+    assert "trip" not in params
 
 
 async def test_trip_needs_an_odometer(hass, aioclient_mock):
@@ -101,11 +103,23 @@ async def test_trip_needs_an_odometer(hass, aioclient_mock):
         await add_fueling(hass, vehicle_device=device, date="2026-12-12", quantity=40.5, type="full")
 
 
-async def test_odometer_before_the_previous_entry(hass, aioclient_mock):
+async def test_earlier_refuel_is_left_to_spritmonitor(hass, aioclient_mock):
+    """Review of #44: a refuel entered late, with an odometer before the latest entries, is
+    accepted; Spritmonitor places it in date order and works out its distance."""
     _, device = await setup_vehicle(hass, aioclient_mock)
-    with pytest.raises(HomeAssistantError, match="isn't after your previous entry"):
-        await add_fueling(hass, vehicle_device=device, date="2026-12-12", quantity=40.5, type="full",
-                          odometer=30_000)
+    await add_fueling(hass, vehicle_device=device, date="2026-11-01", quantity=40.5, type="full",
+                      odometer=30_000)
+    [params] = posted(aioclient_mock)
+    assert params["odometer"] == 30_000 and "trip" not in params
+
+
+async def test_given_trip_is_sent_as_a_correction(hass, aioclient_mock):
+    """A smaller trip than the odometer gap is kept on purpose, e.g. part driven on the other fuel."""
+    _, device = await setup_vehicle(hass, aioclient_mock)
+    await add_fueling(hass, vehicle_device=device, date="2026-12-12", quantity=40.5, type="full",
+                      odometer=31_120, trip=450)
+    [params] = posted(aioclient_mock)
+    assert params["trip"] == 450
 
 
 async def test_unreadable_odometer_entity(hass, aioclient_mock):
@@ -126,7 +140,11 @@ async def test_refused_token_while_reading_previous_entries(hass, aioclient_mock
     assert any(f["context"]["source"] == "reauth" for f in hass.config_entries.flow.async_progress())
 
 
-@pytest.mark.parametrize(("country", "expected"), [("12", 12), (12, 12), ("GB", 12), ("d", 1), ("BiH", 36)])
+@pytest.mark.parametrize(("country", "expected"), [
+    ("12", 12), (12, 12), ("GB", 12), ("d", 1), ("BiH", 36),
+    # ISO codes too (review of #44): they mean the same country where both tables have the code
+    ("DE", 1), ("AT", 2), ("us", 40),
+])
 async def test_country_letter_codes_become_the_id(hass, aioclient_mock, country, expected):
     """Spritmonitor ignores a letter code, so it's turned into the numeric id."""
     _, device = await setup_vehicle(hass, aioclient_mock)
@@ -136,11 +154,15 @@ async def test_country_letter_codes_become_the_id(hass, aioclient_mock, country,
     assert params["country"] == expected
 
 
-async def test_unknown_country_is_refused(hass, aioclient_mock):
+async def test_unknown_country_is_left_out_not_refused(hass, aioclient_mock, caplog):
+    """Review of #44: an unknown country must not lose the refuel, as before 4.8.0 it was
+    simply ignored. It's sent without a country, with a warning in the log."""
     _, device = await setup_vehicle(hass, aioclient_mock)
-    with pytest.raises(Exception, match="country"):
-        await add_fueling(hass, vehicle_device=device, date="2026-12-12", quantity=40.5, type="full",
-                          odometer=31_120, country="JP")
+    await add_fueling(hass, vehicle_device=device, date="2026-12-12", quantity=40.5, type="full",
+                      odometer=31_120, country="JP")
+    [params] = posted(aioclient_mock)
+    assert "country" not in params
+    assert "Unknown country 'JP'" in caplog.text
 
 
 def test_country_tables_agree():
@@ -175,7 +197,8 @@ async def test_form_with_an_odometer_sensor(hass, aioclient_mock):
     await run_form(hass, quantity=40.5, price=61.15, station="Tesco Ashford")
     [params] = posted(aioclient_mock)
     assert params["date"] == dt_util.now().strftime("%d.%m.%Y")
-    assert (params["quantity"], params["type"], params["odometer"], params["trip"]) == (40.5, "full", 31120.0, 620.0)
+    assert (params["quantity"], params["type"], params["odometer"]) == (40.5, "full", 31120.0)
+    assert "trip" not in params
     assert (params["price"], params["pricetype"], params["stationname"]) == (61.15, 0, "Tesco Ashford")
     assert (params["fuelsortid"], params["quantityunitid"]) == (7, 1)
     assert re.fullmatch(r"[0-9a-f]{32}", params["clientid"])
@@ -192,21 +215,22 @@ async def test_form_with_a_typed_odometer_and_a_partial_fill(hass, aioclient_moc
 
     await run_form(hass, quantity=20, full=False, odometer=31_000, note="Half tank")
     [params] = posted(aioclient_mock)
-    assert (params["type"], params["odometer"], params["trip"], params["note"]) == ("notfull", 31000.0, 500.0,
-                                                                                    "Half tank")
+    assert (params["type"], params["odometer"], params["note"]) == ("notfull", 31000.0, "Half tank")
     assert "price" not in params and "pricetype" not in params and "stationname" not in params
     assert not persistent_notification._async_get_or_create_notifications(hass)
 
 
-async def test_form_sent_twice_is_one_entry(hass, aioclient_mock):
-    """A double tap sends the same clientid, which Spritmonitor stores once."""
+async def test_two_alike_refuels_stay_two_entries(hass, aioclient_mock, freezer):
+    """Review of #44: two real refuels with the same amount on the same day (the odometer
+    sensor not updated yet) must not merge, so each run has its own clientid."""
     hass.states.async_set(ODOMETER, "31120", {"unit_of_measurement": "km"})
     _, device = await setup_vehicle(hass, aioclient_mock)
     await setup_form(hass, device, odometer_entity=ODOMETER)
     await run_form(hass, quantity=40.5)
+    freezer.tick(60)
     await run_form(hass, quantity=40.5)
     first, second = posted(aioclient_mock)
-    assert first["clientid"] == second["clientid"]
+    assert first["clientid"] != second["clientid"]
 
 
 async def test_form_for_another_tank(hass, aioclient_mock):

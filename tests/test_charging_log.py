@@ -186,7 +186,8 @@ async def test_charge_is_sent_once_the_car_drives_off(hass, aioclient_mock, free
     [(_, url, params, _)] = posts(aioclient_mock)
     assert str(url) == POST_URL
     assert params["odometer"] == 10_000
-    assert params["trip"] == 200  # since the previous charge at 9,800
+    # Review of #45: no trip, Spritmonitor works it out from the odometer and the entry before it
+    assert "trip" not in params
     assert params["quantity"] == 10.0
     assert params["type"] == "notfull"
     assert params["percent"] == 80
@@ -211,7 +212,7 @@ async def test_full_charge_and_first_entry(hass, aioclient_mock, freezer):
     await drive_off(hass, freezer)
     [(_, _, params, _)] = posts(aioclient_mock)
     # The tank's first entry; Spritmonitor needs it as the starting point
-    assert (params["type"], params["trip"]) == ("first", 0)
+    assert params["type"] == "first" and "trip" not in params
     assert params["fuelsortid"] == 19
 
 
@@ -235,7 +236,7 @@ async def test_odometer_converted_to_the_vehicles_unit(hass, aioclient_mock, fre
     await drive_off(hass, freezer)
     [(_, _, params, _)] = posts(aioclient_mock)
     assert params["odometer"] == 6214  # 10,000 km
-    assert params["trip"] == 214
+    assert "trip" not in params
 
 
 async def test_small_charge_is_not_sent(hass, aioclient_mock, freezer):
@@ -260,7 +261,7 @@ async def test_log_only_sends_nothing(hass, aioclient_mock, freezer):
     last = log_sensor(hass).attributes["last_charge"]
     assert last["result"] == "logged_only"
     assert last["would_send"]["quantity"] == 10.0
-    assert last["would_send"]["trip"] == 200
+    assert last["would_send"]["odometer"] == 10_000 and "trip" not in last["would_send"]
 
 
 async def test_charge_is_not_logged_while_another_car_is_plugged_in(hass, aioclient_mock, freezer):

@@ -171,7 +171,7 @@ The other pages under **Configure** are optional: **Entry details**, **Charging 
 - A charge starts when the meter moves or the battery level rises while the car stands still. The car's per-charge figure counts while a charge is open, or if it changed just before one started (cars often report both at once). A figure that arrives late, after the car has driven off, is ignored rather than opening a charge at the next stop; if it arrives just before a new charge there, the new charge's own figure replaces it rather than being added to it.
 - A charge is sent **when the car drives off** (the odometer moves). A charge that pauses and resumes, an unplug and re-plug, or a top-up a few hours later all become **one entry** as long as the car hasn't moved.
 - **Energy is measured, never estimated.** The wallbox or meter's increase is used; if it didn't move, the car's own per-charge figure. That figure usually covers one session only, so when one entry spans several sessions (the figure drops, or with a plug sensor the car is plugged in again) they are added up. Without either source, nothing is sent. Battery level × capacity is never used.
-- The entry is full at 99% or more (sent to Spritmonitor as 100%), otherwise partial with the battery level after charging. The trip is worked out from the previous entry on the electricity tank in Spritmonitor, so charges you add by hand are taken into account.
+- The entry is full at 99% or more (sent to Spritmonitor as 100%), otherwise partial with the battery level after charging. No trip is sent: Spritmonitor works out the distance from the odometer and the entry before it, so charges you add by hand are taken into account.
 - Readings that can't be right are ignored: `unavailable` sensors, a battery level or odometer of 0, an odometer going backwards and impossible jumps of the meter. Energy metered while the car also drove (for example while Home Assistant was offline) can't be placed in a charge, so it isn't counted rather than being filed as one huge charge.
 - For a plug-in hybrid, charges go to the vehicle's electricity tank.
 
@@ -239,7 +239,7 @@ tap_action:
   action: more-info
 ```
 
-The form asks for the **amount** (in the unit of your previous refuels, usually litres), the **total price**, whether you **filled the tank**, and optionally the **odometer**, **station** and a **note**. A notification confirms each refuel once Spritmonitor has stored it, and sending the same refuel twice by accident stores it once.
+The form asks for the **amount** (in the unit of your previous refuels, usually litres), the **total price**, whether you **filled the tank**, and optionally the **odometer**, **station** and a **note**. A notification confirms each refuel once Spritmonitor has stored it. A second tap while the form is still sending is ignored. Two refuels that look alike (same amount on the same day) are always kept as two entries.
 
 The first refuel on a tank in Spritmonitor needs the fuel sort and unit, so add that one in the Spritmonitor app or website.
 
@@ -252,11 +252,11 @@ Since 4.8.0, these fields can be left out:
 | Field | Left out, it's |
 |---|---|
 | `tank_id` | The vehicle's fuel tank (an electric car's battery). |
-| `trip` | Worked out from the odometer and your previous entry on the tank. |
+| `trip` | Left to Spritmonitor, which works it out from the odometer and the entry before it on the tank. A trip you give is still sent: a smaller one is a deliberate correction, e.g. part of the stretch was driven on a car's other fuel. |
 | `fuelsort_id`, `quantity_unit_id` | The same as your previous entry on the tank. |
 | `odometer` | Read from `odometer_entity` if you give one, converted to the vehicle's distance unit in Spritmonitor. |
 
-`country` takes Spritmonitor's country id, as the action's dropdown sends it. In YAML you can also give its code, e.g. `GB` or `D`, which is turned into the id (Spritmonitor ignores letter codes).
+`country` takes Spritmonitor's country id, as the action's dropdown sends it. In YAML you can also give a country code, Spritmonitor's (`GB`, `D`) or ISO (`DE`), which is turned into the id (Spritmonitor ignores letter codes). An unknown value doesn't stop the entry: it's stored without a country and a warning is logged.
 
 ### Safe retries with `clientid`
 Pass an optional `clientid`: an id you generate for the entry, exactly 32 hexadecimal digits. If the same entry is sent again with the same `clientid` (a retry, or the automation running twice), Spritmonitor updates the stored entry instead of adding a second one. Home Assistant's `md5` filter gives a suitable id, for example from the vehicle and the time it was plugged in:

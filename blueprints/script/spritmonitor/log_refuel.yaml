@@ -116,9 +116,10 @@ sequence:
       pricetype: "{{ 0 if price | default('') != '' else none }}"
       stationname: "{{ station | default('') | trim or none }}"
       note: "{{ note | default('') | trim or none }}"
-      # The same refuel sent twice (e.g. a double tap) is stored once
-      clientid: >-
-        {{ (vehicle ~ '|' ~ now().strftime('%Y-%m-%d') ~ '|' ~ quantity ~ '|' ~ (typed_odometer or '')) | md5 }}
+      # One id per run: a retry of this run can't add a second entry, but two real refuels that
+      # look alike (same amount, same day) are never merged. A double tap while it's sending is
+      # dropped by mode: single.
+      clientid: "{{ (vehicle ~ '|' ~ now().isoformat()) | md5 }}"
     response_variable: stored
   - if: "{{ confirm }}"
     then:
