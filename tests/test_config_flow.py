@@ -92,12 +92,14 @@ async def test_connection_problems_show_cannot_connect(hass, aioclient_mock, exc
     assert result["errors"] == {"base": "cannot_connect"}
 
 
-async def test_rejected_token_shows_cannot_connect(hass, aioclient_mock):
-    aioclient_mock.get(API_VEHICLES_URL, status=401)
+@pytest.mark.parametrize("status", [401, 403])
+async def test_rejected_token_shows_invalid_auth(hass, aioclient_mock, status):
+    """A refused token or application id is an authentication problem, not a connection one."""
+    aioclient_mock.get(API_VEHICLES_URL, status=status)
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}, data=USER_INPUT
     )
-    assert result["errors"] == {"base": "cannot_connect"}
+    assert result["errors"] == {"base": "invalid_auth"}
 
 
 async def test_same_vehicle_twice_is_aborted(hass, aioclient_mock, bypass_setup):

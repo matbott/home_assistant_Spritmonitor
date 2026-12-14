@@ -13,13 +13,22 @@
           "vehicle_type": "Fahrzeugtyp",
           "currency": "Währungssymbol (z.B.: $, €)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Spritmonitor-Token erneut eingeben",
+        "description": "Spritmonitor hat den Token für {name} abgelehnt. Erstelle auf der Spritmonitor-Website unter [API Zugriffstokens]({token_url}) einen neuen Bearer-Token und gib ihn unten ein. Ändere den Anwendungs-Token nur, wenn Spritmonitor eine ungültige Anwendungskennung gemeldet hat.",
+        "data": {
+          "bearer_token": "Bearer-Token",
+          "app_token": "Anwendungs-Token"
+        }
       }
     },
     "error": { "invalid_auth": "Authentifizierung fehlgeschlagen.", "cannot_connect": "Verbindung fehlgeschlagen." },
-    "abort": { "already_configured": "Das Fahrzeug ist bereits konfiguriert." }
+    "abort": { "already_configured": "Das Fahrzeug ist bereits konfiguriert.", "reauth_successful": "Der Token wurde aktualisiert und das Fahrzeug neu verbunden." }
   },
   "entity": {
     "sensor": {
+      "charging_log": { "name": "Ladeprotokoll", "state": { "idle": "Bereit", "charge_open": "Ladevorgang offen", "retrying": "Senden wird wiederholt" } },
       "brand_model": { "name": "Marke und Modell" },
       "license_plate": { "name": "Kennzeichen" },
       "total_distance": { "name": "Gesamtdistanz" },
@@ -85,12 +94,146 @@
     }
   },
   "selector": {
+    "charging_log_mode": { "options": { "off": "Aus", "log_only": "Nur protokollieren (nicht senden)", "send": "An Spritmonitor senden" } },
+    "tires": { "options": { "none": "Nicht festgelegt", "summertires": "Sommerreifen", "wintertires": "Winterreifen", "allyeartires": "Ganzjahresreifen" } },
+    "driving_style": { "options": { "none": "Nicht festgelegt", "slow": "Bewusst sparsam", "normal": "Normal", "fast": "Flott" } },
+    "streets": { "options": { "autobahn": "Autobahn", "city": "Stadt", "land": "Landstraße" } },
+    "cost_mode": { "options": { "none": "Keine Kosten", "fixed": "Fester Preis pro kWh", "price_entity": "Preis pro kWh aus einer Entität", "cost_entity": "Kosten aus einer Entität" } },
     "vehicle_type": {
       "options": {
         "combustion": "Verbrenner",
         "electric": "Elektrisch",
         "phev": "Plug-in-Hybrid (PHEV)"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Fahrzeugoptionen",
+        "menu_options": {
+          "charging_log": "Ladeprotokoll",
+          "details": "Eintragsdetails (Reifen, Strecken, Extras …)",
+          "place": "Ladeort",
+          "cost": "Ladekosten"
+        }
+      },
+      "charging_log": {
+        "title": "Ladeprotokoll",
+        "description": "Jeden Ladevorgang automatisch an Spritmonitor übertragen. Ein Ladevorgang wird gesendet, sobald das Auto losfährt. So wird aus einem pausierten oder unterbrochenen Ladevorgang oder einem Nachladen beim Parken ein einziger Eintrag. Die Energie wird immer gemessen, nie geschätzt: Wähle eine Wallbox oder einen Energiezähler, der nur dieses Auto misst, und/oder den Sensor des Autos für die Energie seines letzten Ladevorgangs. Sende Ladevorgänge nicht zusätzlich mit einer eigenen Automation, sonst wird jeder doppelt eingetragen.",
+        "data": {
+          "charging_log": "Ladeprotokoll",
+          "energy_meter": "Wallbox oder Energiezähler",
+          "vehicle_energy": "Energie des letzten Ladevorgangs (Auto)",
+          "odometer": "Kilometerstand",
+          "battery_level": "Akkustand",
+          "plug": "Ladekabel eingesteckt",
+          "min_kwh": "Mindestenergie pro Ladevorgang"
+        },
+        "data_description": {
+          "charging_log": "Aus: Es wird nichts protokolliert. Nur protokollieren: Jeder Ladevorgang erscheint mit den Daten, die gesendet würden, im Sensor „Ladeprotokoll“, gesendet wird aber nichts. Senden: Ladevorgänge werden an Spritmonitor gesendet.",
+          "energy_meter": "Ein Gesamtenergiezähler (kWh) der Wallbox oder ein Zähler, der nur dieses Auto misst. Wird für Ladevorgänge zu Hause verwendet.",
+          "vehicle_energy": "Optional. Die vom Auto gemeldete Energie seines letzten Ladevorgangs. Wird verwendet, wenn die Wallbox den Ladevorgang nicht gemessen hat (z. B. öffentliches Laden). Wähle keinen Sensor, der sie aus Akkustand × Kapazität schätzt.",
+          "odometer": "Erforderlich. Der Kilometerstand des Autos: Ein Ladevorgang ist beendet, wenn er sich ändert.",
+          "battery_level": "Erkennt Ladevorgänge und speichert den Akkustand nach dem Laden (voll ab 99 %). Empfohlen; ohne Wallbox oder Zähler erforderlich.",
+          "plug": "Optional. Wenn gesetzt, zählt Laden nur, während dieses Auto eingesteckt ist, z. B. wenn ein anderes Auto die Wallbox mitbenutzt.",
+          "min_kwh": "Kleinere Ladevorgänge werden nicht gesendet."
+        }
+      },
+      "details": {
+        "title": "Eintragsdetails",
+        "description": "Was in jeden Ladeeintrag kommt, wie in der Spritmonitor-App. Jedes Detail kann ein fester Wert sein oder beim Start des Ladevorgangs aus einer Entität gelesen werden (z. B. einem Helfer oder Template-Sensor). Lass leer, was du nicht weißt: Ein falscher fester Wert landet in jedem Eintrag.",
+        "data": {
+          "note": "Notiz",
+          "tires": "Reifen",
+          "tires_entity": "Reifen aus Entität",
+          "driving_style": "Fahrweise",
+          "driving_style_entity": "Fahrweise aus Entität",
+          "streets": "Strecken",
+          "streets_entity": "Strecken aus Entität",
+          "ac_entity": "Klimaanlage",
+          "heating_entity": "Standheizung",
+          "trailer_entity": "Anhänger",
+          "bc_consumption_entity": "Bordcomputer: Verbrauch",
+          "bc_quantity_entity": "Bordcomputer: Absoluter Verbrauch",
+          "bc_speed_entity": "Bordcomputer: Durchschnittsgeschwindigkeit"
+        },
+        "data_description": {
+          "note": "Wird jedem Eintrag hinzugefügt.",
+          "tires_entity": "Hat Vorrang vor der festen Auswahl. Der Zustand kann z. B. Sommer, Winter oder Ganzjahr sein.",
+          "driving_style_entity": "Hat Vorrang vor der festen Auswahl. Der Zustand kann z. B. eco/langsam, normal oder sport/schnell sein.",
+          "streets_entity": "Hat Vorrang vor der festen Auswahl. Der Zustand kann z. B. Autobahn, Stadt, Landstraße auflisten.",
+          "ac_entity": "Wird angehakt, wenn diese Entität seit dem letzten Ladevorgang irgendwann eingeschaltet war (z. B. die Klimatisierung des Autos oder ein Template-Binärsensor).",
+          "heating_entity": "Ebenso, für Standheizung oder Vorklimatisierung.",
+          "trailer_entity": "Ebenso, für einen Anhänger.",
+          "bc_consumption_entity": "Wird beim Start des Ladevorgangs gelesen. Wenn möglich in die Bordcomputer-Einheit des Fahrzeugs in Spritmonitor umgerechnet (z. B. mi/kWh in kWh/100 km), sonst nicht gesendet.",
+          "bc_quantity_entity": "Wird beim Start des Ladevorgangs gelesen, in kWh (bei Kraftstoff in Litern).",
+          "bc_speed_entity": "Wird beim Start des Ladevorgangs gelesen. In km/h oder mph umgerechnet, wie der Bordcomputer des Fahrzeugs in Spritmonitor sie anzeigt (mph bei mi/kWh oder MPG)."
+        }
+      },
+      "place": {
+        "title": "Ladeort",
+        "description": "Wo das Auto geladen hat. Zu Hause werden die Angaben unten gesendet, anderswo der Name der Zone. Ohne Standort-Tracker gelten Ladevorgänge, die deine Wallbox gemessen hat, als zu Hause.",
+        "data": {
+          "location_tracker": "Standort des Autos",
+          "home_station": "Anbieter zu Hause",
+          "home_location": "Ort zu Hause",
+          "home_country": "Land zu Hause",
+          "send_position": "Position senden"
+        },
+        "data_description": {
+          "location_tracker": "Der Device-Tracker des Autos (oder eine Person). Entscheidet, ob ein Ladevorgang zu Hause war.",
+          "home_station": "Z. B. deine Wallbox oder dein Stromanbieter, als Ladeanbieter angezeigt.",
+          "home_location": "Z. B. Zuhause.",
+          "home_country": "Das Land deiner Wallbox zu Hause. Es werden nur Länder angezeigt, die Spritmonitor kennt.",
+          "send_position": "Sendet die Ladeposition (den Standort des Autos, zu Hause den deines Zuhauses) an Spritmonitor. Standardmäßig aus."
+        }
+      },
+      "cost": {
+        "title": "Ladekosten",
+        "description": "Der Preis, der mit jedem Ladevorgang gesendet wird, in der Währung deiner bisherigen Ladevorgänge in Spritmonitor (sonst in der Währung deines Spritmonitor-Kontos). Ein fester Preis oder ein Preissensor ist dein Haushaltstarif: Er gilt für jeden Ladevorgang zu Hause (laut Standort des Autos; ohne Standort für Ladevorgänge, die deine Wallbox gemessen hat), nie für Ladevorgänge anderswo.",
+        "data": {
+          "cost_mode": "Kosten",
+          "price_per_kwh": "Preis pro kWh",
+          "price_entity_id": "Preis pro kWh aus Entität",
+          "cost_entity_id": "Kosten aus Entität"
+        },
+        "data_description": {
+          "cost_mode": "Keine Kosten, ein fester Preis pro kWh, ein Sensor mit dem Preis pro kWh oder ein Sensor mit den Kosten selbst.",
+          "price_per_kwh": "Dein Haushaltstarif pro kWh.",
+          "price_entity_id": "Z. B. der aktuelle Tarif deines Stromanbieters. Wird gelesen, während die Energie fließt, sodass ein Ladevorgang über Hoch- und Niedertarif den richtigen Durchschnitt bekommt.",
+          "cost_entity_id": "Z. B. die Sitzungskosten der Wallbox oder eine laufende Summe. Ihr Anstieg während des Ladevorgangs wird gesendet."
+        }
+      }
+    },
+    "error": {
+      "odometer_required": "Wähle den Kilometerstand des Autos.",
+      "energy_required": "Wähle eine Wallbox, einen Energiezähler oder den Sensor des Autos für die Energie des letzten Ladevorgangs.",
+      "battery_required": "Wähle auch den Akkustand: Ohne Wallbox oder Zähler erkennt das Ladeprotokoll daran, dass das Auto lädt.",
+      "price_required": "Gib den Preis pro kWh ein.",
+      "entity_required": "Wähle die Entität."
+    }
+  },
+  "issues": {
+    "charging_log_failing": {
+      "title": "Ladevorgänge von {name} können nicht an Spritmonitor gesendet werden",
+      "description": "Das Ladeprotokoll kann einen Ladevorgang wiederholt nicht senden: {reason}. Es versucht es weiter; diese Meldung verschwindet, sobald ein Ladevorgang gesendet wurde."
+    },
+    "charging_log_rejected": {
+      "title": "Spritmonitor hat einen Ladevorgang von {name} abgelehnt",
+      "description": "Der Ladevorgang vom {date} wurde nicht gespeichert: {reason}. Trage ihn bei Bedarf von Hand in Spritmonitor ein. Diese Meldung verschwindet, sobald ein Ladevorgang gesendet wurde."
+    },
+    "charging_log_unsent": {
+      "title": "Ladevorgänge von {name} warten auf das Senden",
+      "description": "Noch nicht gesendete Ladevorgänge: {count}. Das Ladeprotokoll wurde von „An Spritmonitor senden“ umgestellt, bevor sie gesendet wurden. Sie bleiben erhalten: Stelle es wieder auf „An Spritmonitor senden“, um sie zu senden."
+    },
+    "add_fueling_failed": {
+      "title": "Ein Eintrag für {name} konnte nicht in Spritmonitor gespeichert werden",
+      "description": "Die Aktion spritmonitor.add_fueling ist fehlgeschlagen: {reason}. Die Betankung bzw. der Ladevorgang wurde nicht gespeichert. Trage ihn erneut ein (oder von Hand in Spritmonitor), sobald die Ursache behoben ist. Diese Meldung verschwindet, sobald der nächste Eintrag für dieses Fahrzeug gespeichert wurde."
+    },
+    "value_left_out": {
+      "title": "Bei einem Eintrag für {name} wurde ein Wert weggelassen",
+      "description": "Spritmonitor kann den Wert für {field} ({value}) nicht übernehmen, daher wurde er im Eintrag weggelassen; alles andere im Eintrag blieb erhalten. Prüfe die Einstellung oder Automation, die ihn liefert. Diese Meldung verschwindet, sobald ein Eintrag ohne dieses Problem durchgeht."
     }
   }
 }

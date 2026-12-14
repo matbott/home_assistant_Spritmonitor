@@ -13,6 +13,14 @@
             "vehicle_type": "Typ Pojazdu",
             "currency": "Symbol Waluty (np. $, €, PLN)"
           }
+        },
+        "reauth_confirm": {
+          "title": "Wprowadź ponownie token Spritmonitor",
+          "description": "Spritmonitor odrzucił token dla {name}. Utwórz nowy token Bearer na stronie Spritmonitor w sekcji [tokeny dostępu API]({token_url}) i wpisz go poniżej. Token aplikacji zmień tylko wtedy, gdy Spritmonitor zgłosił nieprawidłowy identyfikator aplikacji.",
+          "data": {
+            "bearer_token": "Token Bearer",
+            "app_token": "Token Aplikacji"
+          }
         }
       },
       "error": {
@@ -20,11 +28,13 @@
         "cannot_connect": "Nie można połączyć się z Spritmonitor. Spróbuj ponownie."
       },
       "abort": {
-        "already_configured": "Ten pojazd jest już skonfigurowany."
+        "already_configured": "Ten pojazd jest już skonfigurowany.",
+        "reauth_successful": "Token został zaktualizowany, a pojazd ponownie połączony."
       }
     },
     "entity": {
       "sensor": {
+        "charging_log": { "name": "Dziennik ładowania", "state": { "idle": "Bezczynny", "charge_open": "Ładowanie otwarte", "retrying": "Oczekuje na ponowną próbę" } },
         "brand_model": { "name": "Marka i Model" },
         "license_plate": { "name": "Tablica Rejestracyjna" },
         "total_distance": { "name": "Całkowity Dystans" },
@@ -90,12 +100,146 @@
       }
     },
     "selector": {
+      "charging_log_mode": { "options": { "off": "Wyłączony", "log_only": "Tylko zapisuj (nie wysyłaj)", "send": "Wysyłaj do Spritmonitor" } },
+      "tires": { "options": { "none": "Nie ustawiono", "summertires": "Opony letnie", "wintertires": "Opony zimowe", "allyeartires": "Opony całoroczne" } },
+      "driving_style": { "options": { "none": "Nie ustawiono", "slow": "Spokojny", "normal": "Normalny", "fast": "Dynamiczny" } },
+      "streets": { "options": { "autobahn": "Autostrada", "city": "Miasto", "land": "Drogi pozamiejskie" } },
+      "cost_mode": { "options": { "none": "Bez kosztu", "fixed": "Stała cena za kWh", "price_entity": "Cena za kWh z encji", "cost_entity": "Koszt z encji" } },
       "vehicle_type": {
         "options": {
           "combustion": "Spalinowy",
           "electric": "Elektryczny",
           "phev": "Hybryda Plug-in (PHEV)"
         }
+      }
+    },
+    "options": {
+      "step": {
+        "init": {
+          "title": "Opcje pojazdu",
+          "menu_options": {
+            "charging_log": "Dziennik ładowania",
+            "details": "Szczegóły wpisu (opony, drogi, dodatki…)",
+            "place": "Miejsce ładowania",
+            "cost": "Koszt ładowania"
+          }
+        },
+        "charging_log": {
+          "title": "Dziennik ładowania",
+          "description": "Automatycznie zapisuj każde ładowanie w Spritmonitor. Ładowanie jest wysyłane, gdy samochód odjedzie, więc wstrzymane lub przerwane ładowanie albo doładowanie na postoju staje się jednym wpisem. Energia jest zawsze mierzona, nigdy szacowana: wybierz ładowarkę (wallbox) lub licznik energii, który mierzy tylko ten samochód, i/lub czujnik samochodu z energią ostatniego ładowania. Nie wysyłaj ładowań dodatkowo własną automatyzacją, bo każde zostanie zapisane dwa razy.",
+          "data": {
+            "charging_log": "Dziennik ładowania",
+            "energy_meter": "Ładowarka (wallbox) lub licznik energii",
+            "vehicle_energy": "Energia ostatniego ładowania (samochód)",
+            "odometer": "Licznik przebiegu",
+            "battery_level": "Poziom baterii",
+            "plug": "Podłączony",
+            "min_kwh": "Minimalne ładowanie"
+          },
+          "data_description": {
+            "charging_log": "Wyłączony: nic nie jest zapisywane. Tylko zapisuj: każde ładowanie pojawia się w czujniku Dziennik ładowania z danymi, które zostałyby wysłane, ale nic nie jest wysyłane. Wysyłaj: ładowania są wysyłane do Spritmonitor.",
+            "energy_meter": "Licznik całkowitej energii (kWh) ładowarki lub licznik, który mierzy tylko ten samochód. Używany dla ładowań w domu.",
+            "vehicle_energy": "Opcjonalnie. Wartość samochodu dla energii ostatniego ładowania, używana, gdy ładowarka nie zmierzyła ładowania (np. ładowanie publiczne). Nie wybieraj czujnika, który szacuje ją z poziomu baterii × pojemność.",
+            "odometer": "Wymagany. Licznik przebiegu samochodu: ładowanie kończy się, gdy się zmieni.",
+            "battery_level": "Wykrywa ładowania i zapisuje poziom baterii po ładowaniu (pełna od 99%). Zalecany; wymagany bez ładowarki lub licznika.",
+            "plug": "Opcjonalnie. Jeśli ustawiony, ładowanie liczy się tylko wtedy, gdy ten samochód jest podłączony, np. gdy inny samochód korzysta z tej samej ładowarki.",
+            "min_kwh": "Mniejsze ładowania nie są wysyłane."
+          }
+        },
+        "details": {
+          "title": "Szczegóły wpisu",
+          "description": "Co trafia do każdego wpisu ładowania, jak w aplikacji Spritmonitor. Każdy szczegół może mieć stałą wartość albo być odczytywany z encji (np. pomocnika lub czujnika szablonu) na początku ładowania. Zostaw puste to, czego nie wiesz: błędna stała wartość trafi do każdego wpisu.",
+          "data": {
+            "note": "Notatka",
+            "tires": "Opony",
+            "tires_entity": "Opony z encji",
+            "driving_style": "Styl jazdy",
+            "driving_style_entity": "Styl jazdy z encji",
+            "streets": "Drogi",
+            "streets_entity": "Drogi z encji",
+            "ac_entity": "Klimatyzacja",
+            "heating_entity": "Ogrzewanie postojowe",
+            "trailer_entity": "Przyczepa",
+            "bc_consumption_entity": "Komputer pokładowy: zużycie",
+            "bc_quantity_entity": "Komputer pokładowy: ilość",
+            "bc_speed_entity": "Komputer pokładowy: średnia prędkość"
+          },
+          "data_description": {
+            "note": "Dodawana do każdego wpisu.",
+            "tires_entity": "Ma pierwszeństwo przed stałym wyborem. Jej stan może być np. letnie, zimowe lub całoroczne.",
+            "driving_style_entity": "Ma pierwszeństwo przed stałym wyborem. Jej stan może być np. eco/wolno, normal lub sport/szybko.",
+            "streets_entity": "Ma pierwszeństwo przed stałym wyborem. Jej stan może wymieniać np. autostrada, miasto, drogi pozamiejskie.",
+            "ac_entity": "Zaznaczane, jeśli ta encja była włączona w dowolnym momencie od poprzedniego ładowania (np. klimatyzacja samochodu lub binarny czujnik szablonu).",
+            "heating_entity": "To samo dla ogrzewania postojowego lub klimatyzacji wstępnej.",
+            "trailer_entity": "To samo dla przyczepy.",
+            "bc_consumption_entity": "Odczytywane na początku ładowania. W miarę możliwości przeliczane na jednostkę komputera pokładowego pojazdu w Spritmonitor (np. mi/kWh na kWh/100 km); w przeciwnym razie nie jest wysyłane.",
+            "bc_quantity_entity": "Odczytywane na początku ładowania, w kWh (lub litrach dla paliwa).",
+            "bc_speed_entity": "Odczytywane na początku ładowania. Przeliczane na km/h lub mph, tak jak pokazuje je komputer pokładowy pojazdu w Spritmonitor (mph dla mi/kWh lub MPG)."
+          }
+        },
+        "place": {
+          "title": "Miejsce ładowania",
+          "description": "Gdzie samochód był ładowany. W domu wysyłane są poniższe dane, gdzie indziej nazwa strefy. Bez lokalizatora ładowania zmierzone przez Twoją ładowarkę liczą się jako domowe.",
+          "data": {
+            "location_tracker": "Lokalizacja samochodu",
+            "home_station": "Firma w domu",
+            "home_location": "Miejsce w domu",
+            "home_country": "Kraj w domu",
+            "send_position": "Wysyłaj pozycję"
+          },
+          "data_description": {
+            "location_tracker": "Lokalizator samochodu (lub osoba). Decyduje, czy ładowanie było w domu.",
+            "home_station": "Np. Twoja ładowarka lub dostawca energii, pokazywane jako firma ładująca.",
+            "home_location": "Np. Dom.",
+            "home_country": "Kraj Twojej domowej ładowarki. Wyświetlane są tylko kraje znane Spritmonitor.",
+            "send_position": "Wysyła do Spritmonitor pozycję ładowania (lokalizację samochodu, a w domu – Twojego domu). Domyślnie wyłączone."
+          }
+        },
+        "cost": {
+          "title": "Koszt ładowania",
+          "description": "Cena wysyłana z każdym ładowaniem, w walucie Twoich poprzednich ładowań w Spritmonitor (w przeciwnym razie w walucie Twojego konta Spritmonitor). Stała cena lub czujnik ceny to Twoja taryfa domowa: dotyczy każdego ładowania w domu (według lokalizacji samochodu; bez niej – ładowań zmierzonych przez Twoją ładowarkę), nigdy ładowań gdzie indziej.",
+          "data": {
+            "cost_mode": "Koszt",
+            "price_per_kwh": "Cena za kWh",
+            "price_entity_id": "Cena za kWh z encji",
+            "cost_entity_id": "Koszt z encji"
+          },
+          "data_description": {
+            "cost_mode": "Bez kosztu, stała cena za kWh, czujnik z ceną za kWh lub czujnik z samym kosztem.",
+            "price_per_kwh": "Twoja taryfa domowa za kWh.",
+            "price_entity_id": "Np. bieżąca stawka Twojego dostawcy energii. Odczytywana w trakcie ładowania, więc ładowanie w godzinach szczytu i poza nimi dostaje właściwą średnią.",
+            "cost_entity_id": "Np. koszt sesji ładowarki lub suma narastająca. Wysyłany jest jej wzrost w trakcie ładowania."
+          }
+        }
+      },
+      "error": {
+        "odometer_required": "Wybierz licznik przebiegu samochodu.",
+        "energy_required": "Wybierz ładowarkę lub licznik energii albo energię ostatniego ładowania samochodu.",
+        "battery_required": "Wybierz też poziom baterii: bez ładowarki lub licznika to po nim widać, że samochód się ładuje.",
+        "price_required": "Podaj cenę za kWh.",
+        "entity_required": "Wybierz encję."
+      }
+    },
+    "issues": {
+      "charging_log_failing": {
+        "title": "Nie można wysłać ładowań {name} do Spritmonitor",
+        "description": "Dziennik ładowania nie może wysłać ładowania: {reason}. Będzie ponawiać próby, a ten komunikat zniknie po wysłaniu ładowania."
+      },
+      "charging_log_rejected": {
+        "title": "Spritmonitor odrzucił ładowanie {name}",
+        "description": "Ładowanie z {date} nie zostało zapisane: {reason}. W razie potrzeby dodaj je ręcznie w Spritmonitor. Ten komunikat zniknie po wysłaniu ładowania."
+      },
+      "charging_log_unsent": {
+        "title": "Ładowania {name} czekają na wysłanie",
+        "description": "Niewysłane ładowania: {count}. Dziennik ładowania został przełączony z „Wysyłaj do Spritmonitor”, zanim zostały wysłane. Są zachowane: przełącz go z powrotem na „Wysyłaj do Spritmonitor”, aby je wysłać."
+      },
+      "add_fueling_failed": {
+        "title": "Nie udało się zapisać wpisu {name} w Spritmonitor",
+        "description": "Akcja spritmonitor.add_fueling nie powiodła się: {reason}. Tankowanie lub ładowanie nie zostało zapisane: dodaj je ponownie (lub ręcznie w Spritmonitor) po usunięciu przyczyny. Ten komunikat zniknie po zapisaniu kolejnego wpisu dla tego pojazdu."
+      },
+      "value_left_out": {
+        "title": "Pominięto wartość we wpisie {name}",
+        "description": "Spritmonitor nie przyjmuje wartości {field} ({value}), więc została pominięta we wpisie; reszta wpisu została zachowana. Sprawdź ustawienie lub automatyzację, która ją dostarcza. Ten komunikat zniknie, gdy wpis przejdzie bez tego problemu."
       }
     }
   }

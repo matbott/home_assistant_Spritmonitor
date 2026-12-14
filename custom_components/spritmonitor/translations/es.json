@@ -13,13 +13,22 @@
           "vehicle_type": "Tipo de Vehículo",
           "currency": "Símbolo de Moneda (ej. $, €)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Vuelve a introducir tu token de Spritmonitor",
+        "description": "Spritmonitor rechazó el token de {name}. Crea un nuevo Token Bearer en el sitio web de Spritmonitor, en [tokens de acceso a la API]({token_url}), e introdúcelo abajo. Cambia el Token de aplicación solo si Spritmonitor indicó un identificador de aplicación no válido.",
+        "data": {
+          "bearer_token": "Token Bearer",
+          "app_token": "Token de aplicación"
+        }
       }
     },
     "error": { "invalid_auth": "Error de autenticación. Revisa los tokens y que el ID del vehículo pertenezca a esta cuenta.", "cannot_connect": "No se pudo conectar con Spritmonitor." },
-    "abort": { "already_configured": "Este vehículo ya está configurado." }
+    "abort": { "already_configured": "Este vehículo ya está configurado.", "reauth_successful": "El token se actualizó y el vehículo se volvió a conectar." }
   },
   "entity": {
     "sensor": {
+      "charging_log": { "name": "Registro de cargas", "state": { "idle": "En espera", "charge_open": "Carga abierta", "retrying": "Esperando para reintentar" } },
       "brand_model": { "name": "Marca y Modelo" },
       "license_plate": { "name": "Matrícula" },
       "total_distance": { "name": "Distancia Total Recorrida" },
@@ -85,12 +94,146 @@
     }
   },
   "selector": {
+    "charging_log_mode": { "options": { "off": "Desactivado", "log_only": "Solo registrar (no enviar)", "send": "Enviar a Spritmonitor" } },
+    "tires": { "options": { "none": "Sin indicar", "summertires": "Neumáticos de verano", "wintertires": "Neumáticos de invierno", "allyeartires": "Neumáticos todo el año" } },
+    "driving_style": { "options": { "none": "Sin indicar", "slow": "Tranquilo", "normal": "Normal", "fast": "Rápido" } },
+    "streets": { "options": { "autobahn": "Autopista", "city": "Ciudad", "land": "Carretera" } },
+    "cost_mode": { "options": { "none": "Sin coste", "fixed": "Precio fijo por kWh", "price_entity": "Precio por kWh desde una entidad", "cost_entity": "Coste desde una entidad" } },
     "vehicle_type": {
       "options": {
         "combustion": "Combustión",
         "electric": "Eléctrico",
         "phev": "Híbrido Enchufable (PHEV)"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones del vehículo",
+        "menu_options": {
+          "charging_log": "Registro de cargas",
+          "details": "Detalles de la entrada (neumáticos, tipo de vía, extras…)",
+          "place": "Lugar de carga",
+          "cost": "Coste de la carga"
+        }
+      },
+      "charging_log": {
+        "title": "Registro de cargas",
+        "description": "Registra cada carga en Spritmonitor automáticamente. Una carga se envía cuando el coche se pone en marcha, así que una carga pausada o interrumpida, o una recarga con el coche aparcado, se convierte en una sola entrada. La energía siempre se mide, nunca se estima: elige un cargador (wallbox) o un medidor de energía que mida solo este coche, y/o el sensor del propio coche con la energía de su última carga. No envíes además las cargas con tu propia automatización, o cada carga se registrará dos veces.",
+        "data": {
+          "charging_log": "Registro de cargas",
+          "energy_meter": "Cargador (wallbox) o medidor de energía",
+          "vehicle_energy": "Energía de la última carga (coche)",
+          "odometer": "Odómetro",
+          "battery_level": "Nivel de batería",
+          "plug": "Enchufado",
+          "min_kwh": "Carga mínima"
+        },
+        "data_description": {
+          "charging_log": "Desactivado: no se registra nada. Solo registrar: cada carga aparece en el sensor Registro de cargas con lo que se enviaría, pero no se envía nada. Enviar: las cargas se envían a Spritmonitor.",
+          "energy_meter": "Un contador de energía total (kWh) del cargador, o un medidor que mida solo este coche. Se usa para las cargas en casa.",
+          "vehicle_energy": "Opcional. El dato del propio coche con la energía de su última carga, usado cuando el cargador no midió la carga (p. ej., carga pública). No elijas un sensor que la estime a partir del nivel de batería × capacidad.",
+          "odometer": "Obligatorio. El odómetro del coche: una carga termina cuando cambia.",
+          "battery_level": "Detecta las cargas y guarda el nivel de batería tras la carga (llena a partir del 99 %). Recomendado; obligatorio sin cargador ni medidor.",
+          "plug": "Opcional. Si se indica, solo cuenta la carga mientras este coche está enchufado, p. ej., cuando otro coche comparte el cargador.",
+          "min_kwh": "Las cargas más pequeñas no se envían."
+        }
+      },
+      "details": {
+        "title": "Detalles de la entrada",
+        "description": "Lo que se incluye en cada entrada de carga, como en la app de Spritmonitor. Cada detalle puede ser un valor fijo o leerse de una entidad (p. ej., un ayudante o un sensor de plantilla) cuando empieza la carga. Deja vacío lo que no sepas: un valor fijo erróneo acabará en todas las cargas.",
+        "data": {
+          "note": "Nota",
+          "tires": "Neumáticos",
+          "tires_entity": "Neumáticos desde entidad",
+          "driving_style": "Estilo de conducción",
+          "driving_style_entity": "Estilo de conducción desde entidad",
+          "streets": "Tipo de vía",
+          "streets_entity": "Tipo de vía desde entidad",
+          "ac_entity": "Aire acondicionado",
+          "heating_entity": "Preacondicionamiento",
+          "trailer_entity": "Remolque",
+          "bc_consumption_entity": "Ordenador de a bordo: consumo",
+          "bc_quantity_entity": "Ordenador de a bordo: cantidad",
+          "bc_speed_entity": "Ordenador de a bordo: velocidad media"
+        },
+        "data_description": {
+          "note": "Se añade a cada entrada.",
+          "tires_entity": "Tiene prioridad sobre la opción fija. Su estado puede ser, p. ej., verano, invierno o todo el año.",
+          "driving_style_entity": "Tiene prioridad sobre la opción fija. Su estado puede ser, p. ej., eco/lento, normal o sport/rápido.",
+          "streets_entity": "Tiene prioridad sobre la opción fija. Su estado puede enumerar, p. ej., autopista, ciudad, carretera.",
+          "ac_entity": "Se marca si esta entidad estuvo encendida en algún momento desde la carga anterior (p. ej., la climatización del coche o un sensor binario de plantilla).",
+          "heating_entity": "Igual, para el preacondicionamiento.",
+          "trailer_entity": "Igual, para un remolque.",
+          "bc_consumption_entity": "Se lee cuando empieza la carga. Se convierte a la unidad del ordenador de a bordo del vehículo en Spritmonitor cuando es posible (p. ej., mi/kWh a kWh/100 km); si no, no se envía.",
+          "bc_quantity_entity": "Se lee cuando empieza la carga, en kWh (o litros para combustible).",
+          "bc_speed_entity": "Se lee cuando empieza la carga. Se convierte a km/h o mph, como lo muestra el ordenador de a bordo del vehículo en Spritmonitor (mph con mi/kWh o MPG)."
+        }
+      },
+      "place": {
+        "title": "Lugar de carga",
+        "description": "Dónde cargó el coche. En casa se envían los datos de abajo; en otro lugar, el nombre de la zona. Sin un rastreador de ubicación, las cargas que midió tu cargador cuentan como en casa.",
+        "data": {
+          "location_tracker": "Ubicación del coche",
+          "home_station": "Empresa en casa",
+          "home_location": "Lugar en casa",
+          "home_country": "País en casa",
+          "send_position": "Enviar la posición"
+        },
+        "data_description": {
+          "location_tracker": "El rastreador del coche (o una persona). Decide si una carga fue en casa.",
+          "home_station": "P. ej., tu cargador o tu compañía eléctrica, que aparece como empresa de carga.",
+          "home_location": "P. ej., Casa.",
+          "home_country": "El país de tu cargador de casa. Solo aparecen los países que Spritmonitor conoce.",
+          "send_position": "Envía a Spritmonitor la posición de la carga (la ubicación del coche o, en casa, la de tu casa). Desactivado por defecto."
+        }
+      },
+      "cost": {
+        "title": "Coste de la carga",
+        "description": "El precio que se envía con cada carga, en la moneda de tus cargas anteriores en Spritmonitor (si no, la moneda de tu cuenta de Spritmonitor). Un precio fijo o un sensor de precio es tu tarifa doméstica: se aplica a cada carga en casa (según la ubicación del coche; sin ella, a las cargas que midió tu cargador) y nunca a una carga en otro lugar.",
+        "data": {
+          "cost_mode": "Coste",
+          "price_per_kwh": "Precio por kWh",
+          "price_entity_id": "Precio por kWh desde entidad",
+          "cost_entity_id": "Coste desde entidad"
+        },
+        "data_description": {
+          "cost_mode": "Sin coste, un precio fijo por kWh, un sensor con el precio por kWh o un sensor con el propio coste.",
+          "price_per_kwh": "Tu tarifa doméstica por kWh.",
+          "price_entity_id": "P. ej., la tarifa actual de tu compañía eléctrica. Se lee mientras entra la energía, así que una carga entre horas punta y valle obtiene la media correcta.",
+          "cost_entity_id": "P. ej., el coste de la sesión del cargador o un total acumulado. Se envía su aumento durante la carga."
+        }
+      }
+    },
+    "error": {
+      "odometer_required": "Elige el odómetro del coche.",
+      "energy_required": "Elige un cargador o medidor de energía, o la energía de la última carga del coche.",
+      "battery_required": "Elige también el nivel de batería: sin cargador ni medidor, es lo que indica que el coche está cargando.",
+      "price_required": "Introduce el precio por kWh.",
+      "entity_required": "Elige la entidad."
+    }
+  },
+  "issues": {
+    "charging_log_failing": {
+      "title": "Las cargas de {name} no se pueden enviar a Spritmonitor",
+      "description": "El registro de cargas no consigue enviar una carga: {reason}. Seguirá reintentándolo y este mensaje desaparecerá cuando se haya enviado una carga."
+    },
+    "charging_log_rejected": {
+      "title": "Spritmonitor rechazó una carga de {name}",
+      "description": "La carga del {date} no se guardó: {reason}. Añádela a mano en Spritmonitor si hace falta. Este mensaje desaparecerá cuando se haya enviado una carga."
+    },
+    "charging_log_unsent": {
+      "title": "Cargas de {name} pendientes de enviar",
+      "description": "Cargas sin enviar: {count}. El registro de cargas se cambió de «Enviar a Spritmonitor» antes de enviarlas. Se conservan: vuelve a ponerlo en «Enviar a Spritmonitor» para enviarlas."
+    },
+    "add_fueling_failed": {
+      "title": "No se pudo guardar una entrada de {name} en Spritmonitor",
+      "description": "La acción spritmonitor.add_fueling falló: {reason}. El repostaje o la carga no se guardó: vuelve a añadirlo (o hazlo a mano en Spritmonitor) cuando la causa esté resuelta. Este mensaje desaparece cuando se guarde la siguiente entrada de este vehículo."
+    },
+    "value_left_out": {
+      "title": "Se omitió un valor en una entrada de {name}",
+      "description": "Spritmonitor no acepta el valor de {field} ({value}), así que se omitió en la entrada; todo lo demás de la entrada se conservó. Revisa el ajuste o la automatización que lo proporciona. Este mensaje desaparece cuando una entrada se procese sin este problema."
     }
   }
 }

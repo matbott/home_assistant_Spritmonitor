@@ -90,7 +90,7 @@ async def test_rejected_entry_raises(hass, aioclient_mock, device_id):
     aioclient_mock.post(
         FUELING_URL, json={"errors": 1, "errormessages": {"quantity": {"isEmpty": "Value is required"}}}
     )
-    with pytest.raises(HomeAssistantError, match="API Errors"):
+    with pytest.raises(HomeAssistantError, match="rejected the fueling: quantity: Value is required"):
         await hass.services.async_call(DOMAIN, SERVICE_ADD_FUELING, service_data(device_id), blocking=True)
 
 
@@ -124,3 +124,14 @@ async def test_connection_error_raises(hass, aioclient_mock, device_id):
 async def test_unknown_device_raises(hass, device_id):
     with pytest.raises(HomeAssistantError, match="not found"):
         await hass.services.async_call(DOMAIN, SERVICE_ADD_FUELING, service_data("nope"), blocking=True)
+
+
+async def test_add_fueling_while_vehicle_not_loaded(hass, aioclient_mock, device_id):
+    """Sending still works when the vehicle is unloaded; there is just no coordinator to refresh."""
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    aioclient_mock.post(FUELING_URL, json={"id": 65912345})
+    await hass.services.async_call(DOMAIN, SERVICE_ADD_FUELING, service_data(device_id), blocking=True)
+    assert posted(aioclient_mock)["trip"] == 412.5
