@@ -113,7 +113,7 @@
         "title": "Opciones del vehículo",
         "menu_options": {
           "charging_log": "Registro de cargas",
-          "details": "Detalles de la entrada (neumáticos, vías, extras…)",
+          "details": "Detalles de la entrada (neumáticos, tipo de vía, extras…)",
           "place": "Lugar de carga",
           "cost": "Coste de la carga"
         }
@@ -149,10 +149,10 @@
           "tires_entity": "Neumáticos desde entidad",
           "driving_style": "Estilo de conducción",
           "driving_style_entity": "Estilo de conducción desde entidad",
-          "streets": "Vías",
-          "streets_entity": "Vías desde entidad",
+          "streets": "Tipo de vía",
+          "streets_entity": "Tipo de vía desde entidad",
           "ac_entity": "Aire acondicionado",
-          "heating_entity": "Calefacción estacionaria",
+          "heating_entity": "Preacondicionamiento",
           "trailer_entity": "Remolque",
           "bc_consumption_entity": "Ordenador de a bordo: consumo",
           "bc_quantity_entity": "Ordenador de a bordo: cantidad",
@@ -164,7 +164,7 @@
           "driving_style_entity": "Tiene prioridad sobre la opción fija. Su estado puede ser, p. ej., eco/lento, normal o sport/rápido.",
           "streets_entity": "Tiene prioridad sobre la opción fija. Su estado puede enumerar, p. ej., autopista, ciudad, carretera.",
           "ac_entity": "Se marca si esta entidad estuvo encendida en algún momento desde la carga anterior (p. ej., la climatización del coche o un sensor binario de plantilla).",
-          "heating_entity": "Igual, para la calefacción estacionaria o el preacondicionamiento.",
+          "heating_entity": "Igual, para el preacondicionamiento.",
           "trailer_entity": "Igual, para un remolque.",
           "bc_consumption_entity": "Se lee cuando empieza la carga. Se convierte a la unidad del ordenador de a bordo del vehículo en Spritmonitor cuando es posible (p. ej., mi/kWh a kWh/100 km); si no, no se envía.",
           "bc_quantity_entity": "Se lee cuando empieza la carga, en kWh (o litros para combustible).",
