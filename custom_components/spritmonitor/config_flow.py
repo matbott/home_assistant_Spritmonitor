@@ -8,6 +8,7 @@ import voluptuous as vol
 import aiohttp
 import logging
 
+from .api import build_headers
 from .const import (
     DOMAIN,
     DEFAULT_APP_TOKEN,
@@ -185,7 +186,7 @@ class SpritmonitorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def _get_vehicle_info(self, session: aiohttp.ClientSession, vehicle_id: int, app_token: str, bearer_token: str) -> dict | None:
-        headers = { "Application-Id": app_token, "Authorization": bearer_token }
+        headers = build_headers(self.hass, app_token, bearer_token)
         async with session.get(API_VEHICLES_URL, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as response:
             if response.status in AUTH_ERROR_STATUSES:
                 raise InvalidAuth

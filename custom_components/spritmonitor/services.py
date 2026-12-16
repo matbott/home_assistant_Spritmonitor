@@ -12,6 +12,7 @@ from homeassistant.helpers.device_registry import async_get as async_get_device_
 from homeassistant.const import UnitOfLength
 from homeassistant.util.unit_conversion import DistanceConverter
 
+from .api import build_headers
 from .entry_fields import UnknownCountry
 from .problems import (
     clear_add_fueling_failed,
@@ -159,7 +160,7 @@ async def _async_tank_entries(hass: HomeAssistant, entry, vehicle_id, tank_id) -
     session = async_get_clientsession(hass)
     try:
         async with session.get(
-            f"{url}?limit=10", headers=api_headers(entry), timeout=aiohttp.ClientTimeout(total=30)
+            f"{url}?limit=10", headers=api_headers(hass, entry), timeout=aiohttp.ClientTimeout(total=30)
         ) as response:
             if response.status in AUTH_ERROR_STATUSES:
                 entry.async_start_reauth(hass)
@@ -326,13 +327,9 @@ def _describe_rejection(resp_json: dict) -> str:
     return "no reason given"
 
 
-def api_headers(entry) -> dict:
+def api_headers(hass: HomeAssistant, entry) -> dict:
     """Headers for a Spritmonitor API call with the vehicle's tokens."""
-    return {
-        "Accept": "application/json",
-        "Application-Id": entry.data[CONF_APP_TOKEN],
-        "Authorization": entry.data[CONF_BEARER_TOKEN],
-    }
+    return build_headers(hass, entry.data[CONF_APP_TOKEN], entry.data[CONF_BEARER_TOKEN])
 
 
 async def async_post_fueling(hass: HomeAssistant, entry, vehicle_id, tank_id, params: dict) -> tuple[int, dict, str]:
@@ -344,7 +341,7 @@ async def async_post_fueling(hass: HomeAssistant, entry, vehicle_id, tank_id, pa
     session = async_get_clientsession(hass)
     _LOGGER.info("Submitting fueling to Spritmonitor: %s", params)
     async with session.post(
-        url, data=params, headers=api_headers(entry), timeout=aiohttp.ClientTimeout(total=30)
+        url, data=params, headers=api_headers(hass, entry), timeout=aiohttp.ClientTimeout(total=30)
     ) as response:
         resp_text = await response.text()
         _LOGGER.debug("Response status: %s, text: %s", response.status, resp_text)
