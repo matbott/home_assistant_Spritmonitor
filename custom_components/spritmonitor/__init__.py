@@ -35,6 +35,7 @@ from .const import (
     VEHICLE_TYPE_COMBUSTION,
 )
 
+from .api import build_headers
 from .charging_log import ChargingLog
 from .problems import clear_all as clear_all_problems
 from .services import async_setup_services
@@ -89,11 +90,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SpritmonitorConfigEntry)
     vehicle_type = entry.data.get(CONF_VEHICLE_TYPE)
     update_interval_hours = entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
     
-    headers = {
-        "Accept": "application/json",
-        "Application-Id": app_token,
-        "Authorization": bearer_token
-    }
+    headers = build_headers(hass, app_token, bearer_token)
 
     session = async_get_clientsession(hass)
 

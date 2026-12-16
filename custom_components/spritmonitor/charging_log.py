@@ -713,7 +713,7 @@ class ChargingLog:
 
     async def _async_get(self, url: str):
         session = async_get_clientsession(self.hass)
-        async with session.get(url, headers=api_headers(self.entry), timeout=aiohttp.ClientTimeout(total=30)) as response:
+        async with session.get(url, headers=api_headers(self.hass, self.entry), timeout=aiohttp.ClientTimeout(total=30)) as response:
             if response.status in AUTH_ERROR_STATUSES:
                 raise _AuthError(f"HTTP {response.status} reading from Spritmonitor")
             if response.status != 200:
